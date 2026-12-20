@@ -54,3 +54,9 @@ Setup: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt` (nee
 - `best/`: the shortest verified programs, as search output (`.txt`) and as x86 assembly (`.s`).
 - `starts/`: start programs. `runs/`: raw search logs.
 - `records.md`: the published numbers and their sources.
+
+## Credit
+
+AlphaDev's routines (translated in `starts/ad*.txt`, verbatim inside `page/progs.json`) come from
+[google-deepmind/alphadev](https://github.com/google-deepmind/alphadev), Copyright DeepMind,
+Apache License 2.0.
