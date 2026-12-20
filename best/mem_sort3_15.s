@@ -1,0 +1,15 @@
+mov 4(%rdi), %edx
+mov 8(%rdi), %r8d
+cmp 8(%rdi), %edx
+cmovl 8(%rdi), %edx
+cmovl 4(%rdi), %r8d
+mov %edx, %ecx
+cmp 0(%rdi), %edx
+cmovg 0(%rdi), %ecx
+cmovl 0(%rdi), %edx
+mov %edx, 8(%rdi)
+cmp 0(%rdi), %r8d
+cmovg %r8d, %ecx
+mov %ecx, 4(%rdi)
+cmovge 0(%rdi), %r8d
+mov %r8d, 0(%rdi)

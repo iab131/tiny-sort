@@ -1,0 +1,12 @@
+mov r2 m1
+mov r4 m2
+cmp r2 m2
+cmovl r2 m2
+cmovl r4 m1
+mov r1 r2
+cmp r2 m0
+cmovg r1 m0
+cmovl r2 m0
+cmp r4 m0
+cmovg r1 r4
+cmovge r4 m0

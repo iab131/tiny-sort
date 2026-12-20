@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shorter tiny sorts</title>
+<meta name="claude:search" content="An explainer of short branchless x86-64 assembly routines that sort 3 to 8 integers, compared with DeepMind's AlphaDev. A step-through simulator runs each routine on numbers you choose, showing registers, compares and stores line by line. Bar charts compare instruction counts and the mix of loads, copies, compares and conditional moves. Like a superoptimizer results write-up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#e9f5ee);--soft:light-dark(#5b5f66,#9fb3a8);--g:#00a862;--gi:light-dark(#00804b,#3fd394);--mist:light-dark(#eafaf2,#0d2419);--line:light-dark(#d9e6df,#1f3a2c);--ad:light-dark(#9aa0a8,#5f6b66);--code:light-dark(#f6faf8,#0a1c13)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,52px);max-width:16ch}
+h2{font-size:clamp(26px,3.4vw,36px);margin-bottom:12px}
+p{max-width:68ch;margin:0 0 12px}
+a{color:var(--gi)}
+code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+code{overflow-wrap:anywhere;font-size:.92em}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--g);color:#fff;padding-block:clamp(24px,3vw,44px)}
+.hero p{font-size:18px;color:#f1fff7}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px;border-top:1px solid #ffffff66;padding-top:18px}
+.fig b{display:block;font:700 clamp(36px,6vw,64px)/1 "Space Grotesk",sans-serif}
+.fig s{opacity:.75;font-size:18px}
+.fig span{font-size:15px;color:#e6fff1}
+.lab{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.lab{grid-template-columns:minmax(0,1fr)}}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.ctl .k{color:var(--soft);font-size:14px;margin-right:4px}
+button{font:600 15px Inter,sans-serif;min-height:44px;min-width:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.go{background:var(--g);border-color:var(--g);color:#fff}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gi);outline-offset:2px}
+input{font:16px ui-monospace,Menlo,monospace;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:min(100%,260px)}
+.mem{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 16px}
+.cell{width:52px;text-align:center;border:2px solid var(--line);border-radius:8px;padding:6px 0;background:var(--bg)}
+.cell b{display:block;font:700 22px "Space Grotesk",sans-serif}
+.cell small{font-size:13px;color:var(--soft)}
+.cell.hit{border-color:var(--g);background:var(--mist)}
+.regs{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;margin:6px 0 12px}
+.reg{border-radius:8px;background:var(--mist);padding:6px 8px}
+.reg small{display:block;font:13px ui-monospace,Menlo,monospace;color:var(--soft)}
+.reg b{font:700 20px "Space Grotesk",sans-serif}
+.reg.hit{background:var(--g);color:#fff}.reg.hit small{color:#e6fff1}
+.st{font-size:15px;color:var(--soft);min-height:48px}
+.st b{color:var(--ink)}
+.ok{color:var(--gi);font-weight:600}
+.list{height:min(62vh,560px);overflow:auto;background:var(--code);border-radius:10px;padding:8px 0;font:14px/1.6 ui-monospace,Menlo,monospace}
+.ln{display:grid;grid-template-columns:96px minmax(0,1fr);padding:0 12px;white-space:pre}
+.ln i{font-style:normal;color:var(--soft);font-size:13px}
+.ln.cur{background:var(--g);color:#fff}.ln.cur i{color:#e6fff1}
+.ln.done{opacity:.55}
+.note{font-size:14px;color:var(--soft)}
+.mist{background:var(--mist)}
+.rows{display:grid;gap:18px;margin-top:16px}
+.row{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;align-items:center}
+.row h3{font-size:20px}
+.bars{display:grid;gap:4px}
+.bar{height:28px;border-radius:4px;display:flex;align-items:center;padding:0 8px;font-size:14px;white-space:nowrap;color:#fff;font-weight:600}
+.bar.ad{background:var(--ad)}.bar.a{background:var(--g)}.bar.b{background:var(--ink);color:var(--bg)}
+.bar.tie{opacity:.55}
+.mix{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:16px}
+@media(max-width:760px){.mix{grid-template-columns:minmax(0,1fr)}}
+.mix h3{font-size:20px;margin-bottom:8px}
+.mr{display:grid;grid-template-columns:80px minmax(0,1fr);gap:8px;align-items:center;margin-bottom:6px;font-size:14px}
+.mr div div{height:14px;border-radius:3px;margin:2px 0;font-size:13px;line-height:14px;padding-left:4px;white-space:nowrap}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:16px}
+@media(max-width:860px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.steps{grid-template-columns:minmax(0,1fr)}}
+.steps h3{font-size:19px;margin-bottom:6px}
+.steps p{font-size:15px}
+.big{font:700 clamp(40px,7vw,72px)/1 "Space Grotesk",sans-serif;color:var(--gi)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+ul{padding-left:20px;margin:0}li{margin-bottom:10px;max-width:68ch}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="band hero">
+  <div class="wrap">
+    <h1>Shorter tiny sorts than AlphaDev</h1>
+    <p>A random search found x86-64 routines that sort 6, 7 and 8 numbers in one instruction fewer than DeepMind's AlphaDev. They use the same instructions under the same rules, and an emulator checked them on every possible input.</p>
+    <div class="figs">
+      <div class="fig"><b>56 <s>57</s></b><span>instructions to sort 6 numbers</span></div>
+      <div class="fig"><b>75 <s>76</s></b><span>instructions to sort 7 numbers</span></div>
+      <div class="fig"><b>90 <s>91</s></b><span>instructions to sort 8 numbers</span></div>
+    </div>
+  </div>
+</header>
+
+<section class="band" id="run">
+  <div class="wrap">
+    <h2>Watch one run</h2>
+    <p>Each routine reads the numbers from memory into registers, sorts them with compares and conditional moves, and writes them back. It never branches: every input runs the same lines. Step through it below.</p>
+    <div class="ctl" role="group" aria-label="How many numbers"><span class="k">Numbers</span><span id="ns"></span></div>
+    <div class="ctl" role="group" aria-label="Which routine"><span class="k">Routine</span><span id="vs"></span></div>
+    <div class="lab">
+      <div>
+        <div class="ctl">
+          <label class="k" for="nums">Input</label>
+          <input id="nums" inputmode="numeric" autocomplete="off" aria-describedby="numhelp">
+          <button id="shuf">Shuffle</button>
+        </div>
+        <p class="note" id="numhelp">Type numbers separated by spaces. Ties are fine.</p>
+        <div class="ctl">
+          <button id="back" aria-label="Back one instruction">Back</button>
+          <button id="step" class="go">Step</button>
+          <button id="play">Play</button>
+          <button id="end">To the end</button>
+          <button id="reset">Reset</button>
+        </div>
+        <div class="k">Memory (the array)</div>
+        <div class="mem" id="mem"></div>
+        <div class="k">Registers</div>
+        <div class="regs" id="regs"></div>
+        <div class="st" id="st" aria-live="polite"></div>
+      </div>
+      <div>
+        <div class="k" id="count"></div>
+        <div class="list" id="list" tabindex="0" aria-label="Assembly listing"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band mist" id="results">
+  <div class="wrap">
+    <h2>Instruction counts, 3 to 8 numbers</h2>
+    <p>Shorter is better. The grey bar is AlphaDev's published code. Green is ours under AlphaDev's rules: only <code>mov</code> touches memory. Black is ours when <code>cmp</code> and <code>cmov</code> may also read a number straight from memory. That is normal x86, but AlphaDev's code never does it, so it is a separate contest.</p>
+    <div class="rows" id="bars"></div>
+    <p class="note" style="margin-top:16px">Sort 4 cannot go below 28 under these rules: Ullrich and Hack (2024) proved it by exhaustive search. For sort 5, the AlphaDev paper reports 42, one fewer than its published code, so our 42 is a tie. Ullrich and Hack's best for sort 6 is about 57.</p>
+  </div>
+</section>
+
+<section class="band" id="where">
+  <div class="wrap">
+    <h2>Same compares, less shuffling</h2>
+    <p>Our routines make exactly as many comparisons as AlphaDev's. The saving always comes from the instructions that only move numbers around. Loads and plain copies drop by 3, 1 and 5 for sorts of 6, 7 and 8. Conditional moves rise by 2, 0 and 4, so each routine ends one instruction shorter.</p>
+    <div class="mix" id="mix"></div>
+  </div>
+</section>
+
+<section class="band mist" id="how">
+  <div class="wrap">
+    <h2>How the search works</h2>
+    <div class="steps">
+      <div><h3>Start correct</h3><p>Begin from a working routine: a textbook sorting network, or AlphaDev's own code translated line for line.</p></div>
+      <div><h3>Edit at random</h3><p>Change one instruction, swap two, or delete one. Run the result on test inputs and score how many outputs are wrong.</p></div>
+      <div><h3>Keep or undo</h3><p>Keep edits that stay correct and get shorter. Sometimes keep a worse one, so the search can climb out of dead ends. This is the method of the STOKE superoptimizer.</p></div>
+      <div><h3>Prove it</h3><p>Build each winner as real x86 machine code and run it in an x86 emulator on every possible input pattern.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="proof">
+  <div class="wrap two">
+    <div>
+      <h2>Why every input is covered</h2>
+      <p>These routines only compare numbers and move them. So the result depends only on the order of the inputs, not on their values. For 8 numbers there are</p>
+      <p class="big">545,835</p>
+      <p>possible orders, ties included. The checker runs all of them, plus 20,000 random 32-bit inputs, with random junk in the unused registers. It also runs AlphaDev's own code and gets their published counts: 17, 28, 43, 57, 76 and 91.</p>
+    </div>
+    <div>
+      <h2>What is not shown</h2>
+      <ul>
+        <li><b>Speed.</b> Fewer instructions is not the same as faster. The search ran on an ARM Mac with no x86 translator, so nothing was timed.</li>
+        <li><b>Registers.</b> Some routines use more registers than AlphaDev's. As in AlphaDev's code, saving the extra ones (<code>rbx</code>, <code>r12</code>–<code>r15</code>) is left to the compiler and not counted.</li>
+        <li><b>Other contests.</b> Neri (2023) and Mimicry (2023) wrote shorter sort-3 and sort-4 routines with lookup tables, carry tricks or SIMD. Those use different instructions.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band mist" id="sources">
+  <div class="wrap">
+    <h2>Sources</h2>
+    <ul>
+      <li>Mankowitz et al., <a href="https://www.nature.com/articles/s41586-023-06004-9">Faster sorting algorithms discovered using deep reinforcement learning</a>, Nature 618 (2023).</li>
+      <li><a href="https://github.com/google-deepmind/alphadev">google-deepmind/alphadev</a>, the published Sort3 to Sort8 routines.</li>
+      <li>Ullrich and Hack, <a href="https://compilers.cs.uni-saarland.de/papers/ullrich_sorting_kernels.pdf">Synthesis of Sorting Kernels</a> (2024).</li>
+      <li>Neri, <a href="https://arxiv.org/abs/2307.14503">Shorter and faster than Sort3AlphaDev</a> (2023).</li>
+      <li>Mimicry, <a href="https://www.mimicry.ai/blog/faster-sorting-beyond-deepminds-alphadev/">Faster sorting beyond DeepMind's AlphaDev</a> (2023).</li>
+    </ul>
+  </div>
+</section>
+
+<script>
+{
+const P = {"ad3": ["mov 0x4(%rdi), %eax", "mov 0x8(%rdi), %ecx", "cmp %eax, %ecx", "mov %eax, %edx", "cmovl %ecx, %edx", "mov (%rdi), %r8d", "cmovg %ecx, %eax", "cmp %r8d, %eax", "mov %r8d, %ecx", "cmovl %eax, %ecx", "cmovle %r8d, %eax", "mov %eax, 0x8(%rdi)", "cmp %ecx, %edx", "cmovle %edx, %r8d", "mov %r8d, (%rdi)", "cmovg %edx, %ecx", "mov %ecx, 0x4(%rdi)"], "ad4": ["mov 0x8(%rdi), %eax", "mov (%rdi), %ecx", "mov 0x4(%rdi), %edx", "cmp %eax, %ecx", "mov %eax, %r8d", "cmovl %ecx, %r8d", "cmovl %eax, %ecx", "mov 0xc(%rdi), %r9d", "cmp %r9d, %edx", "mov %r9d, %eax", "cmovl %edx, %eax", "cmovl %r9d, %edx", "cmp %eax, %r8d", "mov %eax, %r9d", "cmovl %r8d, %r9d", "cmovge %r8d, %eax", "mov %r9d, (%rdi)", "cmp %edx, %ecx", "mov %edx, %r8d", "cmovl %ecx, %r8d", "cmovge %ecx, %edx", "mov %edx, 0xc(%rdi)", "cmp %r8d, %eax", "mov %r8d, %ecx", "cmovl %eax, %ecx", "cmovge %eax, %r8d", "mov %r8d, 0x8(%rdi)", "mov %ecx, 0x4(%rdi)"], "ad5": ["mov (%rdi), %eax", "mov 0x4(%rdi), %ecx", "cmp %eax, %ecx", "mov %eax, %edx", "cmovl %ecx, %edx", "cmovg %ecx, %eax", "mov 0xc(%rdi), %r8d", "mov 0x10(%rdi), %ecx", "cmp %r8d, %ecx", "mov %r8d, %r9d", "cmovl %ecx, %r9d", "cmovg %ecx, %r8d", "mov 0x8(%rdi), %r10d", "cmp %r10d, %r8d", "mov %r10d, %ecx", "cmovl %r8d, %ecx", "cmovle %r10d, %r8d", "cmp %ecx, %r9d", "cmovle %r9d, %r10d", "cmovg %r9d, %ecx", "cmp %eax, %r8d", "mov %eax, %r9d", "cmovl %r8d, %r9d", "cmovle %eax, %r8d", "cmp %edx, %ecx", "mov %edx, %eax", "cmovl %ecx, %eax", "cmovle %edx, %ecx", "mov %r8d, 0x10(%rdi)", "cmp %eax, %r10d", "cmovle %r10d, %edx", "mov %edx, (%rdi)", "cmovg %r10d, %eax", "cmp %r9d, %ecx", "mov %r9d, %r8d", "cmovl %ecx, %r8d", "cmovle %r9d, %ecx", "mov %ecx, 0xc(%rdi)", "cmp %r8d, %eax", "cmovle %eax, %r9d", "mov %r9d, 0x4(%rdi)", "cmovg %eax, %r8d", "mov %r8d, 0x8(%rdi)"], "ad6": ["mov 0x14(%rdi), %r9d", "mov 0xc(%rdi), %r10d", "mov 0x8(%rdi), %ecx", "mov 0x10(%rdi), %eax", "mov %ecx, %edx", "mov (%rdi), %ebx", "mov 0x14(%rdi), %r8d", "mov (%rdi), %r11d", "cmp %eax, %r8d", "cmovg %eax, %r9d", "cmovl %eax, %r8d", "mov 0x4(%rdi), %eax", "cmp %eax, %edx", "cmovg %eax, %edx", "cmovle %eax, %ecx", "cmp %r11d, %ecx", "cmovle %ecx, %r11d", "mov 0xc(%rdi), %eax", "cmovle %ebx, %ecx", "cmp %r10d, %r8d", "cmovle %r8d, %r10d", "cmovl %eax, %r8d", "cmp %eax, %r9d", "cmovge %r9d, %r10d", "cmovl %r9d, %eax", "cmp %ebx, %edx", "cmovle %edx, %ebx", "cmovge %edx, %r11d", "cmp %ecx, %r8d", "mov %ecx, %edx", "cmovl %r8d, %edx", "cmovle %ecx, %r8d", "mov %ebx, %ecx", "cmp %ecx, %eax", "cmovge %eax, %ebx", "cmovle %eax, %ecx", "mov %ebx, %eax", "cmp %r11d, %r10d", "mov %r8d, 0x14(%rdi)", "mov %r11d, %r8d", "cmovle %r10d, %r8d", "cmovle %r11d, %r10d", "cmp %r8d, %ebx", "cmovl %r8d, %eax", "mov %ecx, (%rdi)", "cmovg %r8d, %ebx", "cmp %edx, %eax", "mov %ebx, 0x4(%rdi)", "mov %edx, %ecx", "cmovg %eax, %ecx", "cmovge %edx, %eax", "cmp %edx, %r10d", "cmovl %r10d, %ecx", "cmovl %edx, %r10d", "mov %ecx, 0xc(%rdi)", "mov %r10d, 0x10(%rdi)", "mov %eax, 0x8(%rdi)"], "ad7": ["mov (%rdi), %r12d", "mov 0xc(%rdi), %r9d", "mov 0x10(%rdi), %r8d", "mov 0x14(%rdi), %r10d", "mov 0x18(%rdi), %r11d", "mov 0x8(%rdi), %ecx", "mov %r12d, %ebx", "mov 0x4(%rdi), %edx", "mov %r9d, %eax", "cmp %eax, %r8d", "cmovl %r8d, %r9d", "cmovl %eax, %r8d", "mov 0x4(%rdi), %eax", "cmp %edx, %ecx", "cmovl %ecx, %edx", "cmovle %eax, %ecx", "cmp %r12d, %ecx", "cmovle %ecx, %r12d", "mov 0x14(%rdi), %eax", "cmovle %ebx, %ecx", "mov %ecx, %r13d", "cmp %eax, %r11d", "cmovl %r11d, %eax", "mov %r9d, %ebx", "cmovle %r10d, %r11d", "cmp %ebx, %eax", "cmovl %eax, %ebx", "cmovle %r9d, %eax", "cmp %r8d, %r11d", "mov %r8d, %r10d", "cmovl %r11d, %r10d", "cmovle %r8d, %r11d", "cmp %r13d, %r11d", "mov %r12d, %r8d", "cmovle %r11d, %r13d", "cmovle %ecx, %r11d", "mov %edx, %r9d", "mov %r11d, 0x18(%rdi)", "mov %r13d, %ecx", "cmp %r9d, %eax", "cmovle %eax, %r9d", "cmovl %edx, %eax", "cmp %r8d, %r10d", "cmovl %r10d, %r8d", "cmovl %r12d, %r10d", "cmp %ecx, %eax", "cmovle %eax, %ecx", "cmovle %r13d, %eax", "cmp %r12d, %ebx", "mov %ecx, %edx", "cmovg %ebx, %r8d", "cmovle %ebx, %r12d", "mov %r9d, %r14d", "cmp %r12d, %r9d", "cmovl %r12d, %r14d", "cmovl %r9d, %r12d", "cmp %ecx, %r10d", "cmovl %r10d, %edx", "cmovge %r10d, %ecx", "mov %edx, %r11d", "cmp %r9d, %r8d", "cmovl %r8d, %r14d", "mov %r14d, 0x4(%rdi)", "mov %r12d, (%rdi)", "cmovl %r9d, %r8d", "cmp %edx, %r8d", "cmovl %r8d, %r11d", "cmovge %r8d, %edx", "mov %r11d, 0x8(%rdi)", "cmp %ecx, %eax", "mov %edx, 0xc(%rdi)", "mov %ecx, %r11d", "cmovge %eax, %ecx", "mov %ecx, 0x14(%rdi)", "cmovle %eax, %r11d", "mov %r11d, 0x10(%rdi)"], "ad8": ["mov 0x8(%rdi), %r8d", "mov 0x4(%rdi), %ecx", "mov 0x18(%rdi), %ebx", "mov 0x10(%rdi), %r11d", "mov 0x14(%rdi), %r10d", "mov 0x18(%rdi), %r12d", "mov 0xc(%rdi), %r9d", "mov (%rdi), %edx", "mov %edx, %eax", "cmp %eax, %ecx", "cmovl %ecx, %edx", "cmovle %eax, %ecx", "mov %r8d, %eax", "cmp %r8d, %r9d", "mov %edx, %r13d", "cmovle %r9d, %eax", "cmovl %r8d, %r9d", "cmp %r11d, %r10d", "mov 0x10(%rdi), %r8d", "cmovl %r10d, %r11d", "cmovl %r8d, %r10d", "mov 0x1c(%rdi), %r8d", "cmp %r13d, %eax", "cmovle %eax, %r13d", "mov %r13d, %r14d", "cmovl %edx, %eax", "cmp %ebx, %r8d", "cmovle %r8d, %r12d", "mov %r11d, %edx", "cmovle %ebx, %r8d", "cmp %edx, %r12d", "mov %ecx, %ebx", "cmovl %r12d, %edx", "cmovl %r11d, %r12d", "cmp %ecx, %r9d", "cmovl %r9d, %ebx", "cmovle %ecx, %r9d", "cmp %ebx, %eax", "mov %ebx, %r11d", "cmovge %eax, %ebx", "cmovl %eax, %r11d", "mov %r11d, %eax", "cmp %r13d, %edx", "mov %r10d, %ecx", "cmovl %edx, %r14d", "cmovl %r13d, %edx", "cmp %r10d, %r8d", "cmovle %r8d, %ecx", "cmovle %r10d, %r8d", "cmovl %ecx, %r10d", "cmp %ecx, %r12d", "cmovl %r12d, %r10d", "mov %r14d, (%rdi)", "cmovge %r12d, %ecx", "cmp %r11d, %r10d", "cmovl %r10d, %eax", "cmovle %r11d, %r10d", "mov %r9d, %r12d", "cmp %r9d, %r8d", "cmovl %r8d, %r12d", "cmovl %r9d, %r8d", "mov %ebx, %r11d", "mov %r8d, 0x1c(%rdi)", "cmp %r11d, %ecx", "cmovl %ecx, %r11d", "mov %eax, %r8d", "cmovl %ebx, %ecx", "cmp %r8d, %edx", "cmovg %edx, %eax", "mov %r11d, %ebx", "cmovle %edx, %r8d", "cmp %r12d, %ecx", "mov %r8d, 0x4(%rdi)", "mov %r12d, %r8d", "cmovl %ecx, %r8d", "cmovle %r12d, %ecx", "cmp %r11d, %eax", "cmovle %eax, %ebx", "cmovle %r11d, %eax", "cmp %r12d, %r10d", "mov %ebx, 0x8(%rdi)", "cmovge %r10d, %r8d", "cmovle %r10d, %r12d", "mov %r12d, %ebx", "cmp %r12d, %eax", "mov %ecx, 0x18(%rdi)", "cmovg %eax, %ebx", "mov %ebx, 0x10(%rdi)", "mov %r8d, 0x14(%rdi)", "cmovg %r12d, %eax", "mov %eax, 0xc(%rdi)"], "a4": ["mov 0(%rdi), %eax", "mov 4(%rdi), %ecx", "mov 8(%rdi), %edx", "mov 12(%rdi), %esi", "cmp %esi, %edx", "cmovg %edx, %r8d", "mov %ecx, %r9d", "cmovle %esi, %r8d", "cmovge %esi, %edx", "cmp %r9d, %eax", "cmovl %eax, %r9d", "cmovg %eax, %ecx", "cmp %edx, %r9d", "cmovne %r9d, %eax", "cmovl %edx, %r9d", "cmovl %eax, %edx", "mov %edx, 0(%rdi)", "mov %r8d, %edx", "cmp %edx, %ecx", "mov %r9d, %esi", "cmovl %ecx, %edx", "cmovl %r8d, %ecx", "mov %ecx, 12(%rdi)", "cmp %edx, %r9d", "cmovge %edx, %r9d", "mov %r9d, 4(%rdi)", "cmovge %esi, %edx", "mov %edx, 8(%rdi)"], "a5": ["mov 0(%rdi), %eax", "mov 4(%rdi), %ecx", "mov 8(%rdi), %edx", "mov 12(%rdi), %esi", "mov 16(%rdi), %r8d", "mov %eax, %r10d", "mov %esi, %r9d", "cmp %ecx, %eax", "cmovge %ecx, %eax", "cmovg %r10d, %ecx", "cmp %r8d, %r9d", "cmovge %r8d, %esi", "cmovge %r9d, %r8d", "mov %eax, %r10d", "cmp %r8d, %edx", "mov %r8d, %r9d", "cmovl %edx, %r9d", "cmovg %edx, %r8d", "cmp %esi, %r9d", "cmovge %esi, %edx", "cmovg %r9d, %esi", "cmp %esi, %r10d", "cmovg %esi, %eax", "cmovg %r10d, %esi", "cmp %edx, %r10d", "cmovg %edx, %r10d", "mov %r10d, 0(%rdi)", "cmovle %edx, %eax", "mov %ecx, %r10d", "cmp %r8d, %r10d", "cmovge %r8d, %ecx", "cmovg %r10d, %r8d", "mov %r8d, 16(%rdi)", "cmp %eax, %ecx", "cmovge %eax, %r10d", "mov %r10d, 4(%rdi)", "cmovge %ecx, %edx", "cmp %ecx, %esi", "cmovl %esi, %edx", "mov %edx, 8(%rdi)", "cmovle %ecx, %esi", "mov %esi, 12(%rdi)"], "a6": ["mov 8(%rdi), %eax", "mov 20(%rdi), %esi", "cmp %esi, %eax", "mov 0(%rdi), %r9d", "mov 16(%rdi), %edx", "mov 12(%rdi), %r8d", "cmovge %eax, %r10d", "cmovl %esi, %r10d", "cmovge %esi, %eax", "cmp %r8d, %edx", "cmovl %edx, %r8d", "mov 12(%rdi), %esi", "cmovl %esi, %edx", "cmp %r9d, %edx", "cmovge %r9d, %r11d", "mov 4(%rdi), %ecx", "cmovle %edx, %r11d", "cmovle %r9d, %edx", "cmp %ecx, %r10d", "mov %ecx, %esi", "cmovl %r10d, %ecx", "cmovle %esi, %r10d", "cmp %ecx, %eax", "cmovg %eax, %ecx", "cmovle %eax, %esi", "mov %esi, %ebp", "cmp %r9d, %r8d", "cmovle %r8d, %r9d", "cmovg %r8d, %r11d", "mov %edx, %r8d", "cmp %edx, %r10d", "cmovl %r10d, %r8d", "cmovle %edx, %r10d", "mov %r10d, 20(%rdi)", "cmp %r9d, %esi", "cmovg %r9d, %ebp", "mov %ebp, 0(%rdi)", "cmovl %r9d, %esi", "mov %ecx, %r10d", "cmp %r11d, %ecx", "cmovge %r11d, %r10d", "cmovle %r11d, %ecx", "mov %esi, %edx", "cmp %r10d, %esi", "cmovle %r10d, %esi", "cmovle %edx, %r10d", "mov %r10d, 4(%rdi)", "cmp %r8d, %esi", "cmovg %r8d, %esi", "mov %esi, 8(%rdi)", "cmovle %r8d, %edx", "cmp %edx, %ecx", "cmovle %ecx, %edx", "mov %edx, 12(%rdi)", "cmovge %ecx, %r8d", "mov %r8d, 16(%rdi)"], "a7": ["mov 0(%rdi), %eax", "mov 4(%rdi), %ecx", "mov 8(%rdi), %edx", "mov 12(%rdi), %esi", "mov 16(%rdi), %r8d", "mov 20(%rdi), %r9d", "mov 24(%rdi), %r10d", "cmp %r10d, %eax", "mov %eax, %ebx", "cmovge %r10d, %ebx", "cmovge %eax, %r10d", "mov %edx, %r11d", "cmp %esi, %r11d", "mov %r8d, %ebp", "cmovge %esi, %edx", "cmovg %r11d, %esi", "cmp %r9d, %ebp", "mov %edx, %eax", "cmovge %r9d, %r8d", "cmovge %ebp, %r9d", "cmp %edx, %ebx", "cmovg %ebx, %edx", "cmovle %ebx, %eax", "cmp %r8d, %ecx", "mov %esi, %r11d", "mov %ecx, %ebp", "cmovg %r8d, %ecx", "cmovg %ebp, %r8d", "cmp %r10d, %esi", "cmovg %r10d, %esi", "cmovge %r11d, %r10d", "cmp %ecx, %eax", "mov %ecx, %r11d", "mov %r8d, %ebp", "cmovg %eax, %ecx", "cmovle %eax, %r11d", "mov %r11d, 0(%rdi)", "cmp %r9d, %edx", "mov %r9d, %r11d", "cmovge %edx, %r9d", "cmovg %r11d, %edx", "cmp %r8d, %esi", "cmovg %esi, %r8d", "mov %edx, %eax", "cmovg %ebp, %esi", "cmp %eax, %ecx", "cmovg %ecx, %eax", "cmovge %edx, %ecx", "cmp %r10d, %r8d", "mov %r9d, %ebx", "cmovg %r10d, %r8d", "cmovle %r10d, %ebp", "mov %eax, %r10d", "cmp %esi, %eax", "cmovle %esi, %r10d", "cmovge %esi, %eax", "cmp %r9d, %r8d", "cmovle %r8d, %ebx", "cmovle %r9d, %r8d", "cmp %eax, %ecx", "mov %ebx, %r11d", "cmovle %ecx, %esi", "mov %esi, 4(%rdi)", "cmovl %eax, %ecx", "mov %ecx, 8(%rdi)", "cmp %r11d, %r10d", "cmovle %r10d, %r11d", "mov %r11d, 12(%rdi)", "cmovle %ebx, %r10d", "mov %r10d, 16(%rdi)", "cmp %ebp, %r9d", "cmovge %ebp, %r8d", "mov %r8d, 20(%rdi)", "cmovle %ebp, %r9d", "mov %r9d, 24(%rdi)"], "a8": ["mov 0(%rdi), %r11d", "mov 28(%rdi), %ecx", "cmp %r11d, %ecx", "mov 28(%rdi), %ebx", "mov 8(%rdi), %eax", "mov 4(%rdi), %ebp", "mov 24(%rdi), %edx", "mov 12(%rdi), %r10d", "mov 20(%rdi), %r8d", "cmovle %r11d, %ecx", "cmovl %ebx, %r11d", "cmp %ebp, %r10d", "cmovle %r10d, %ebx", "mov %r8d, %esi", "cmovge %ebp, %ebx", "cmovl %ebp, %r10d", "mov %r11d, %ebp", "mov 16(%rdi), %r9d", "cmp %r9d, %r8d", "cmovl %r9d, %r8d", "cmovg %r9d, %esi", "cmp %ebp, %ebx", "cmovle %ebx, %ebp", "mov %edx, %r9d", "cmovle %r11d, %ebx", "mov %esi, %r11d", "cmp %r9d, %eax", "mov %ebp, %r13d", "cmovle %eax, %r9d", "cmovle %edx, %eax", "cmp %r11d, %r9d", "cmovle %r9d, %r11d", "cmovle %esi, %r9d", "cmp %ecx, %r10d", "cmovle %r10d, %esi", "cmovg %ecx, %esi", "mov %ebx, %edx", "cmovl %ecx, %r10d", "mov %r8d, %ecx", "cmp %esi, %edx", "cmovg %esi, %ebx", "cmovl %esi, %edx", "cmp %ebp, %r11d", "cmovg %r11d, %ebp", "cmovl %r11d, %r13d", "mov %r13d, 0(%rdi)", "cmp %ecx, %eax", "cmovl %eax, %ecx", "cmovl %r8d, %eax", "mov %r9d, %r8d", "cmp %ecx, %r9d", "cmovge %ecx, %r8d", "cmovge %r9d, %ecx", "mov %edx, %esi", "cmp %ebx, %r8d", "cmovle %ebx, %r11d", "cmovle %r8d, %ebx", "cmovl %r11d, %r8d", "mov %ebx, %r13d", "cmp %r10d, %eax", "mov %r10d, %r9d", "cmovle %eax, %r9d", "cmovge %eax, %r10d", "mov %r10d, 28(%rdi)", "cmp %edx, %ecx", "cmovle %ecx, %esi", "cmovge %r9d, %eax", "cmovl %edx, %ecx", "cmp %ebx, %ebp", "cmovl %ebp, %r13d", "mov %r13d, 4(%rdi)", "cmovge %ebp, %ebx", "cmp %r9d, %ecx", "cmovle %ecx, %eax", "cmovle %r9d, %ecx", "mov %ecx, 24(%rdi)", "cmp %esi, %ebp", "cmovl %esi, %ebp", "cmovle %ebx, %esi", "mov %esi, 8(%rdi)", "cmovl %ebp, %ebx", "cmp %r9d, %r8d", "cmovl %r8d, %r9d", "cmovle %eax, %r8d", "mov %r8d, 20(%rdi)", "cmp %r9d, %ebp", "cmovle %r9d, %ebp", "mov %ebp, 16(%rdi)", "cmovle %ebx, %r9d", "mov %r9d, 12(%rdi)"], "b3": ["mov 4(%rdi), %edx", "mov 8(%rdi), %r8d", "cmp 8(%rdi), %edx", "cmovl 8(%rdi), %edx", "cmovl 4(%rdi), %r8d", "mov %edx, %ecx", "cmp 0(%rdi), %edx", "cmovg 0(%rdi), %ecx", "cmovl 0(%rdi), %edx", "mov %edx, 8(%rdi)", "cmp 0(%rdi), %r8d", "cmovg %r8d, %ecx", "mov %ecx, 4(%rdi)", "cmovge 0(%rdi), %r8d", "mov %r8d, 0(%rdi)"], "b4": ["mov 4(%rdi), %ecx", "mov 0(%rdi), %eax", "cmp %ecx, %eax", "cmovg 0(%rdi), %ecx", "mov 12(%rdi), %esi", "mov 8(%rdi), %edx", "cmovge 4(%rdi), %eax", "cmp %esi, %edx", "cmovg %edx, %esi", "mov %eax, %r8d", "cmovge 12(%rdi), %edx", "cmp %edx, %eax", "cmovg %edx, %eax", "mov %eax, 0(%rdi)", "cmovge %r8d, %edx", "cmp %esi, %ecx", "mov %ecx, %r8d", "cmovg %esi, %ecx", "cmovge %r8d, %esi", "mov %esi, 12(%rdi)", "mov %ecx, %eax", "cmp %edx, %eax", "cmovle %edx, %ecx", "mov %ecx, 8(%rdi)", "cmovl %eax, %edx", "mov %edx, 4(%rdi)"], "b5": ["mov 12(%rdi), %esi", "mov %esi, %r8d", "mov 0(%rdi), %eax", "mov 16(%rdi), %r11d", "cmp 16(%rdi), %eax", "mov 8(%rdi), %r9d", "cmovge %r11d, %eax", "mov %eax, %r10d", "cmovg 0(%rdi), %r11d", "cmp 4(%rdi), %r8d", "cmovge 4(%rdi), %esi", "cmovl 4(%rdi), %r8d", "cmp %r8d, %r9d", "cmovge %r8d, %r9d", "mov %esi, %edx", "cmovge 8(%rdi), %r8d", "cmp %edx, %r9d", "cmovg %r9d, %esi", "cmovl 8(%rdi), %edx", "cmp %esi, %eax", "cmovg %esi, %eax", "cmovge %r10d, %esi", "cmp %edx, %r10d", "cmovle %edx, %eax", "cmovg %edx, %r10d", "mov %r10d, 0(%rdi)", "cmp %edx, %r11d", "cmovl %r11d, %eax", "mov %eax, 4(%rdi)", "cmovge %r11d, %edx", "cmp %r8d, %r11d", "cmovl %r8d, %r11d", "mov %r11d, 16(%rdi)", "cmovge %r8d, %edx", "mov %edx, %eax", "cmp %esi, %edx", "cmovge %esi, %eax", "mov %eax, 8(%rdi)", "cmovge %edx, %esi", "mov %esi, 12(%rdi)"], "b6": ["mov 12(%rdi), %r10d", "mov 20(%rdi), %r9d", "mov 0(%rdi), %eax", "mov 4(%rdi), %esi", "cmp %r9d, %eax", "cmovge %r9d, %eax", "mov 16(%rdi), %r8d", "cmovge 0(%rdi), %r9d", "mov 8(%rdi), %edx", "cmp 12(%rdi), %esi", "cmovl %r10d, %esi", "mov %esi, %ebx", "cmovl 4(%rdi), %r10d", "cmp 16(%rdi), %edx", "cmovg 8(%rdi), %r8d", "cmovge 16(%rdi), %edx", "cmp %edx, %r10d", "mov %r10d, %ecx", "cmovge %edx, %ecx", "cmovg %r10d, %edx", "cmp %r8d, %esi", "cmovge %r8d, %esi", "mov %eax, %r11d", "cmovl %r8d, %ebx", "mov %r9d, %r8d", "cmp %esi, %eax", "cmovge %esi, %eax", "cmovge %r11d, %esi", "cmp %r9d, %edx", "cmovg %edx, %r9d", "cmovg %r8d, %edx", "cmp %ecx, %eax", "cmovge %ecx, %r11d", "mov %r11d, 0(%rdi)", "cmovl %ecx, %eax", "cmp %esi, %edx", "mov %edx, %ecx", "cmovge %esi, %edx", "cmovg %ecx, %esi", "cmp %r8d, %ebx", "cmovge %ebx, %r8d", "mov %r8d, 20(%rdi)", "cmovge %r9d, %ebx", "cmp %eax, %ecx", "cmovg %eax, %ecx", "mov %ecx, 4(%rdi)", "cmovl %eax, %edx", "mov %edx, 8(%rdi)", "mov %esi, %r11d", "cmp %esi, %ebx", "cmovge %ebx, %r11d", "mov %r11d, 16(%rdi)", "cmovg %esi, %ebx", "mov %ebx, 12(%rdi)"], "b7": ["mov 20(%rdi), %edx", "mov 24(%rdi), %ebx", "mov 8(%rdi), %eax", "mov 20(%rdi), %r10d", "cmp 12(%rdi), %edx", "mov 16(%rdi), %esi", "mov 0(%rdi), %r9d", "cmovge 12(%rdi), %r10d", "cmovl 12(%rdi), %edx", "cmp 4(%rdi), %eax", "cmovl 8(%rdi), %r11d", "cmovl 4(%rdi), %eax", "cmovge 4(%rdi), %r11d", "cmp %r9d, %eax", "cmovge %eax, %r9d", "mov %r10d, %ebp", "cmovge 0(%rdi), %eax", "cmp %esi, %ebx", "cmovg %esi, %ebx", "cmovge 24(%rdi), %esi", "mov %esi, %r8d", "cmp %ebp, %ebx", "cmovl %ebx, %r10d", "mov %eax, %r12d", "cmovle %ebp, %ebx", "cmp %edx, %esi", "cmovle %edx, %r8d", "mov %ebx, %ecx", "mov %r9d, %ebp", "cmovl %esi, %edx", "cmp %r9d, %r8d", "cmovl %r8d, %ebp", "cmovle %r9d, %r8d", "mov %r8d, 24(%rdi)", "cmp %r11d, %ebx", "cmovle %r11d, %ebx", "cmovge %r11d, %ecx", "cmp %r12d, %edx", "cmovg %edx, %eax", "cmovg %r12d, %edx", "mov %ebx, %r9d", "cmp %ebp, %r9d", "cmovle %ebp, %ebx", "cmovg %ebp, %r9d", "cmp %r12d, %r10d", "cmovle %r10d, %r12d", "cmovl %edx, %r10d", "cmp %r12d, %r11d", "cmovge %r12d, %r11d", "mov %r11d, 0(%rdi)", "mov %r9d, %r11d", "cmovge %ecx, %r12d", "cmp %r9d, %eax", "cmovle %eax, %r11d", "cmovge %eax, %r9d", "cmp %r12d, %r10d", "cmovle %r10d, %r12d", "mov %r12d, 4(%rdi)", "mov %r11d, %edx", "cmovge %r10d, %ecx", "cmp %edx, %ecx", "cmovge %ecx, %r11d", "mov %r11d, 12(%rdi)", "cmovle %ecx, %edx", "mov %edx, 8(%rdi)", "cmp %ebx, %eax", "cmovg %ebx, %r9d", "mov %r9d, 16(%rdi)", "cmovge %eax, %ebx", "mov %ebx, 20(%rdi)"], "b8": ["mov 0(%rdi), %r11d", "mov 4(%rdi), %ecx", "mov 8(%rdi), %ebx", "cmp %r11d, %ecx", "mov 12(%rdi), %r10d", "cmovle %ecx, %r11d", "cmovl 0(%rdi), %ecx", "mov %r11d, %ebp", "cmp 8(%rdi), %r10d", "mov 20(%rdi), %r8d", "mov 24(%rdi), %r9d", "cmovl 12(%rdi), %ebx", "mov 16(%rdi), %esi", "cmovle 8(%rdi), %r10d", "mov 28(%rdi), %eax", "cmp %esi, %r8d", "cmovle 16(%rdi), %r8d", "cmovl 20(%rdi), %esi", "mov %ecx, %edx", "cmp %ebp, %ebx", "cmovl %ebx, %ebp", "cmovl %r11d, %ebx", "cmp 24(%rdi), %eax", "cmovle %eax, %r9d", "cmovl 24(%rdi), %eax", "cmp %esi, %r9d", "cmovne %esi, %r11d", "cmovle %r9d, %r11d", "cmovle %esi, %r9d", "cmp %ecx, %r10d", "cmovle %r10d, %edx", "mov %edx, %esi", "cmovle %ecx, %r10d", "cmp %edx, %ebx", "mov %ebp, %r12d", "cmovg %ebx, %edx", "cmovl %ebx, %esi", "mov %r8d, %ecx", "cmp %ebp, %r11d", "cmovle %r11d, %r12d", "mov %r12d, 0(%rdi)", "cmovg %r11d, %ebp", "mov %ebp, %r11d", "cmp %r8d, %eax", "cmovl %eax, %ecx", "cmovle %r8d, %eax", "mov %esi, %ebx", "mov %r9d, %r8d", "cmp %ecx, %r8d", "cmovg %ecx, %r8d", "cmovge %r9d, %ecx", "cmp %esi, %r8d", "cmovle %r8d, %ebx", "mov %r10d, %r9d", "cmovle %esi, %r8d", "cmp %r10d, %eax", "mov %edx, %esi", "cmovge %eax, %r10d", "mov %r10d, 28(%rdi)", "cmovg %r9d, %eax", "cmp %edx, %ecx", "cmovle %ecx, %esi", "cmovle %edx, %ecx", "cmp %ebx, %r11d", "cmovge %ebx, %ebp", "mov %ebp, 4(%rdi)", "mov %eax, %r9d", "cmovge %r11d, %ebx", "cmp %r9d, %ecx", "cmovl %ecx, %eax", "cmovl %r9d, %ecx", "mov %ecx, 24(%rdi)", "cmp %esi, %r11d", "cmovg %esi, %ebx", "mov %ebx, 8(%rdi)", "cmovg %r11d, %esi", "cmp %r9d, %r8d", "cmovl %r8d, %r9d", "cmovg %r8d, %eax", "mov %eax, 20(%rdi)", "cmp %esi, %r9d", "cmovl %esi, %edx", "cmovge %r9d, %edx", "mov %edx, 16(%rdi)", "cmovge %esi, %r9d", "mov %r9d, 12(%rdi)"]};
+const NAMES = {ad: "AlphaDev", a: "Ours", b: "Ours + memory reads"};
+const $ = id => document.getElementById(id);
+const key = (v, n) => v + n;
+let S = {n: 7, v: "a", nums: [], step: 0};
+let timer = null;
+
+const parseOp = x => {
+  const m = x.match(/^(0x[0-9a-f]+|\d*)\(%rdi\)$/);
+  return m ? {mem: parseInt(m[1] || "0") / 4} : {reg: x.replace("%", "")};
+};
+const prog = () => (P[key(S.v, S.n)] || []).map(t => {
+  const [op, rest] = [t.split(/\s+/)[0], t.slice(t.indexOf(" ") + 1)];
+  const [s, d] = rest.split(",").map(x => x.trim());
+  return {t, op, s: parseOp(s), d: parseOp(d)};
+});
+const kind = i => i.op === "cmp" ? "compare" : i.op !== "mov" ? "cond. move" : i.s.mem !== undefined ? "load" : i.d.mem !== undefined ? "store" : "copy";
+const regsOf = p => [...new Set(p.flatMap(i => [i.s.reg, i.d.reg]).filter(Boolean))];
+const CND = {l: x => x < 0, le: x => x <= 0, g: x => x > 0, ge: x => x >= 0, e: x => x === 0, ne: x => x !== 0};
+
+// run the first k instructions; AT&T order: op src, dst
+function run(p, k) {
+  const mem = S.nums.slice(), reg = {}, val = o => o.mem !== undefined ? mem[o.mem] : reg[o.reg];
+  let flag = null, last = null;
+  for (let j = 0; j < k; j++) {
+    const i = p[j];
+    last = {i, wrote: null, moved: false};
+    if (i.op === "cmp") { const a = val(i.d), b = val(i.s); flag = Math.sign(a - b); last.cmp = [i.d, i.s, a, b]; continue; }
+    const take = i.op === "mov" || CND[i.op.slice(4)](flag);
+    last.moved = take;
+    if (i.d.mem !== undefined) { mem[i.d.mem] = val(i.s); last.wrote = {mem: i.d.mem}; }
+    else { if (take) reg[i.d.reg] = val(i.s); last.wrote = {reg: i.d.reg}; }
+  }
+  return {mem, reg, last};
+}
+
+const opName = o => o.mem !== undefined ? `slot ${o.mem}` : o.reg;
+function draw() {
+  const p = prog(), r = run(p, S.step), w = r.last && r.last.wrote;
+  $("count").textContent = `${NAMES[S.v]}: instruction ${S.step} of ${p.length}`;
+  $("mem").innerHTML = r.mem.map((x, i) => `<div class="cell${w && w.mem === i ? " hit" : ""}"><b>${x}</b><small>slot ${i}</small></div>`).join("");
+  $("regs").innerHTML = regsOf(p).map(g => `<div class="reg${w && w.reg === g ? " hit" : ""}"><small>${g}</small><b>${r.reg[g] ?? "–"}</b></div>`).join("");
+  $("list").innerHTML = p.map((i, j) => `<div class="ln${j === S.step - 1 ? " cur" : j < S.step - 1 ? " done" : ""}"><i>${kind(i)}</i><span>${i.t}</span></div>`).join("");
+  const cur = $("list").children[S.step - 1];
+  if (cur) { const L = $("list"); if (cur.offsetTop < L.scrollTop || cur.offsetTop > L.scrollTop + L.clientHeight - 40) L.scrollTop = cur.offsetTop - L.clientHeight / 3; }
+  else $("list").scrollTop = 0;
+  let msg = "Press Step to run the first instruction.";
+  if (r.last) {
+    const i = r.last.i, k = kind(i);
+    if (r.last.cmp) { const [d, s, a, b] = r.last.cmp; msg = `Compared ${opName(d)} (${a}) with ${opName(s)} (${b}): <b>${a < b ? "less" : a > b ? "greater" : "equal"}</b>.`; }
+    else if (k === "cond. move") msg = r.last.moved ? `The condition <b>${i.op.slice(4)}</b> held, so ${opName(i.d)} took the value of ${opName(i.s)}.` : `The condition <b>${i.op.slice(4)}</b> did not hold, so ${opName(i.d)} kept its value.`;
+    else msg = `${k[0].toUpperCase() + k.slice(1)}: ${opName(i.d)} now holds ${opName(i.s)}'s value.`;
+  }
+  if (S.step === p.length) {
+    const ok = r.mem.join() === S.nums.slice().sort((a, b) => a - b).join();
+    msg += ok ? ` <span class="ok">Done: the array is sorted.</span>` : " The array is not sorted.";
+  }
+  $("st").innerHTML = msg;
+  $("back").disabled = S.step === 0;
+  ["step", "play", "end"].forEach(b => $(b).disabled = S.step === p.length);
+  $("play").textContent = timer ? "Pause" : "Play";
+  $("ns").innerHTML = [3, 4, 5, 6, 7, 8].map(n => `<button data-n="${n}" aria-pressed="${n === S.n}">${n}</button>`).join(" ");
+  $("vs").innerHTML = ["ad", "a", "b"].map(v => `<button data-v="${v}" aria-pressed="${v === S.v}"${P[key(v, S.n)] ? "" : " disabled"}>${NAMES[v]} ${P[key(v, S.n)] ? P[key(v, S.n)].length : ""}</button>`).join(" ");
+  window.claude?.hot?.snapshot?.(() => S);
+}
+
+const shuffle = () => { S.nums = Array.from({length: S.n}, () => 1 + Math.floor(Math.random() * 9)); S.step = 0; $("nums").value = S.nums.join(" "); };
+const stop = () => { clearInterval(timer); timer = null; };
+const setN = n => { S.n = n; if (!P[key(S.v, n)]) S.v = "ad"; stop(); shuffle(); draw(); };
+
+$("ns").addEventListener("click", e => { const n = +e.target.dataset.n; if (n) setN(n); });
+$("vs").addEventListener("click", e => { const v = e.target.dataset.v; if (v) { S.v = v; S.step = 0; stop(); draw(); } });
+$("shuf").addEventListener("click", () => { stop(); shuffle(); draw(); });
+$("nums").addEventListener("change", () => {
+  const xs = $("nums").value.trim().split(/[\s,]+/).map(Number).filter(Number.isFinite).map(Math.trunc);
+  if (xs.length >= 3 && xs.length <= 8) { S.n = xs.length; S.nums = xs; if (!P[key(S.v, S.n)]) S.v = "ad"; }
+  $("nums").value = S.nums.join(" "); S.step = 0; stop(); draw();
+});
+$("step").addEventListener("click", () => { S.step = Math.min(S.step + 1, prog().length); draw(); });
+$("back").addEventListener("click", () => { stop(); S.step = Math.max(S.step - 1, 0); draw(); });
+$("end").addEventListener("click", () => { stop(); S.step = prog().length; draw(); });
+$("reset").addEventListener("click", () => { stop(); S.step = 0; draw(); });
+$("play").addEventListener("click", () => {
+  if (timer) { stop(); draw(); return; }
+  timer = setInterval(() => { if (S.step >= prog().length) stop(); else S.step++; draw(); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 900 : 350);
+  draw();
+});
+
+// results bars
+const max = 91;
+$("bars").innerHTML = [3, 4, 5, 6, 7, 8].map(n => {
+  const ad = P["ad" + n].length, a = P["a" + n]?.length ?? ad, b = P["b" + n]?.length;
+  const bar = (c, x, label) => `<div class="bar ${c}${x >= ad && c !== "ad" ? " tie" : ""}" style="width:${Math.max(30, x / max * 100)}%">${label} ${x}</div>`;
+  return `<div class="row"><h3>Sort ${n}</h3><div class="bars">${bar("ad", ad, "AlphaDev")}${bar("a", a, a < ad ? "Ours" : "Ours, tie")}${b ? bar("b", b, "Ours + memory") : ""}</div></div>`;
+}).join("");
+
+// instruction mix for 6, 7, 8
+const KINDS = ["load", "copy", "compare", "cond. move", "store"];
+const mixOf = k => { const c = {}; (P[k] || []).forEach(t => { const [op, rest] = [t.split(/\s+/)[0], t.slice(t.indexOf(" ") + 1)]; const [s, d] = rest.split(",").map(x => x.trim()); const kk = kind({op, s: parseOp(s), d: parseOp(d)}); c[kk] = (c[kk] || 0) + 1; }); return c; };
+$("mix").innerHTML = [6, 7, 8].map(n => {
+  const A = mixOf("ad" + n), B = mixOf("a" + n), top = Math.max(...KINDS.map(k => Math.max(A[k] || 0, B[k] || 0)));
+  return `<div><h3>Sort ${n}: ${P["ad" + n].length} → ${P["a" + n].length}</h3>${KINDS.map(k => `<div class="mr"><span>${k}</span><div><div style="width:${(A[k] || 0) / top * 100}%;background:var(--ad);color:#fff">${A[k] || 0}</div><div style="width:${(B[k] || 0) / top * 100}%;background:var(--g);color:#fff">${B[k] || 0}</div></div></div>`).join("")}<p class="note">Grey: AlphaDev. Green: ours.</p></div>`;
+}).join("");
+
+const start = d => { if (d && d.nums && d.nums.length === d.n && P[key(d.v, d.n)]) S = {...S, ...d}; else shuffle(); $("nums").value = S.nums.join(" "); draw(); };
+const hot = window.claude?.hot;
+hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>
