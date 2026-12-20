@@ -1,0 +1,40 @@
+model name	: AMD EPYC 9J14 96-Core Processor
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+check ad3  17 instr: OK (13 tie patterns + 200000 random)
+check b3   15 instr: OK (13 tie patterns + 200000 random)
+check a4   28 instr: OK (75 tie patterns + 200000 random)
+check ad4  28 instr: OK (75 tie patterns + 200000 random)
+check b4   26 instr: OK (75 tie patterns + 200000 random)
+check a5   42 instr: OK (541 tie patterns + 200000 random)
+check ad5  43 instr: OK (541 tie patterns + 200000 random)
+check b5   40 instr: OK (541 tie patterns + 200000 random)
+check a6   56 instr: OK (4683 tie patterns + 200000 random)
+check ad6  57 instr: OK (4683 tie patterns + 200000 random)
+check b6   54 instr: OK (4683 tie patterns + 200000 random)
+check a7   75 instr: OK (47293 tie patterns + 200000 random)
+check ad7  76 instr: OK (47293 tie patterns + 200000 random)
+check b7   70 instr: OK (47293 tie patterns + 200000 random)
+check a8   90 instr: OK (545835 tie patterns + 200000 random)
+check ad8  91 instr: OK (545835 tie patterns + 200000 random)
+check b8   86 instr: OK (545835 tie patterns + 200000 random)
+
+ns per sort, median of 400 passes of 4096 arrays (lower is better)
+name  instr  throughput    latency
+ad3      17       2.179      2.191
+b3       15       2.460      3.389
+a4       28       2.733      2.734
+ad4      28       2.460      2.458
+b4       26       2.462      2.460
+a5       42       2.827      3.095
+ad5      43       3.005      3.086
+b5       40       2.915      3.098
+a6       56       3.839      4.083
+ad6      57       3.704      3.761
+b6       54       3.661      3.832
+a7       75       4.643      4.827
+ad7      76       4.929      5.186
+b7       70       5.071      5.230
+a8       90       6.531      6.795
+ad8      91       5.907      6.106
+b8       86       6.069      6.211
+exit=0

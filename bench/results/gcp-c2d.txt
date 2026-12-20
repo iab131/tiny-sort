@@ -1,0 +1,57 @@
+BENCH_START
++ apt-get -qq install -y gcc
++ M=http://metadata.google.internal/computeMetadata/v1/instance/attributes
++ mkdir -p /root/b
++ cd /root/b
++ for f in bench-c:bench.c sorts-s:sorts.s sorts-h:sorts.h
++ curl -sf -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/attributes/bench-c -o bench.c
++ for f in bench-c:bench.c sorts-s:sorts.s sorts-h:sorts.h
++ curl -sf -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/attributes/sorts-s -o sorts.s
++ for f in bench-c:bench.c sorts-s:sorts.s sorts-h:sorts.h
++ curl -sf -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/attributes/sorts-h -o sorts.h
++ grep -m1 'model name' /proc/cpuinfo
+model name: AMD EPYC 7B13
++ gcc --version
++ head -1
+gcc (Debian 12.2.0-14+deb12u1) 12.2.0
++ gcc -O2 -o bench bench.c sorts.s
++ ./bench
+check ad3  17 instr: OK (13 tie patterns + 200000 random)
+check b3   15 instr: OK (13 tie patterns + 200000 random)
+check a4   28 instr: OK (75 tie patterns + 200000 random)
+check ad4  28 instr: OK (75 tie patterns + 200000 random)
+check b4   26 instr: OK (75 tie patterns + 200000 random)
+check a5   42 instr: OK (541 tie patterns + 200000 random)
+check ad5  43 instr: OK (541 tie patterns + 200000 random)
+check b5   40 instr: OK (541 tie patterns + 200000 random)
+check a6   56 instr: OK (4683 tie patterns + 200000 random)
+check ad6  57 instr: OK (4683 tie patterns + 200000 random)
+check b6   54 instr: OK (4683 tie patterns + 200000 random)
+check a7   75 instr: OK (47293 tie patterns + 200000 random)
+check ad7  76 instr: OK (47293 tie patterns + 200000 random)
+check b7   70 instr: OK (47293 tie patterns + 200000 random)
+check a8   90 instr: OK (545835 tie patterns + 200000 random)
+check ad8  91 instr: OK (545835 tie patterns + 200000 random)
+check b8   86 instr: OK (545835 tie patterns + 200000 random)
+
+ns per sort, median of 400 passes of 4096 arrays (lower is better)
+name  instr  throughput    latency
+ad3      17       2.588      2.605
+b3       15       1.804      3.814
+a4       28       2.608      2.752
+ad4      28       2.888      2.888
+b4       26       2.603      2.607
+a5       42       3.750      3.750
+ad5      43       3.462      3.467
+b5       40       3.465      3.469
+a6       56       4.895      4.896
+ad6      57       4.607      4.605
+b6       54       4.324      4.346
+a7       75       6.043      6.048
+ad7      76       6.619      6.619
+b7       70       6.341      6.338
+a8       90       7.852      7.835
+ad8      91       7.762      7.767
+b8       86       7.193      7.198
+BENCH_DONE
++ echo BENCH_DONE

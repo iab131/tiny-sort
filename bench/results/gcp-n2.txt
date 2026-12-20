@@ -1,0 +1,58 @@
++ echo BENCH_START
++ apt-get -qq update
++ apt-get -qq install -y gcc
++ M=http://metadata.google.internal/computeMetadata/v1/instance/attributes
++ mkdir -p /root/b
++ cd /root/b
++ for f in bench-c:bench.c sorts-s:sorts.s sorts-h:sorts.h
++ curl -sf -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/attributes/bench-c -o bench.c
++ for f in bench-c:bench.c sorts-s:sorts.s sorts-h:sorts.h
++ curl -sf -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/attributes/sorts-s -o sorts.s
++ for f in bench-c:bench.c sorts-s:sorts.s sorts-h:sorts.h
++ curl -sf -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/attributes/sorts-h -o sorts.h
++ grep -m1 'model name' /proc/cpuinfo
+model name: Intel(R) Xeon(R) CPU @ 2.80GHz
++ gcc --version
++ head -1
+gcc (Debian 12.2.0-14+deb12u1) 12.2.0
++ gcc -O2 -o bench bench.c sorts.s
++ ./bench
+check ad3  17 instr: OK (13 tie patterns + 200000 random)
+check b3   15 instr: OK (13 tie patterns + 200000 random)
+check a4   28 instr: OK (75 tie patterns + 200000 random)
+check ad4  28 instr: OK (75 tie patterns + 200000 random)
+check b4   26 instr: OK (75 tie patterns + 200000 random)
+check a5   42 instr: OK (541 tie patterns + 200000 random)
+check ad5  43 instr: OK (541 tie patterns + 200000 random)
+check b5   40 instr: OK (541 tie patterns + 200000 random)
+check a6   56 instr: OK (4683 tie patterns + 200000 random)
++ echo BENCH_DONE
+check ad6  57 instr: OK (4683 tie patterns + 200000 random)
+check b6   54 instr: OK (4683 tie patterns + 200000 random)
+check a7   75 instr: OK (47293 tie patterns + 200000 random)
+check ad7  76 instr: OK (47293 tie patterns + 200000 random)
+check b7   70 instr: OK (47293 tie patterns + 200000 random)
+check a8   90 instr: OK (545835 tie patterns + 200000 random)
+check ad8  91 instr: OK (545835 tie patterns + 200000 random)
+check b8   86 instr: OK (545835 tie patterns + 200000 random)
+
+ns per sort, median of 400 passes of 4096 arrays (lower is better)
+name  instr  throughput    latency
+ad3      17       1.539      5.445
+b3       15       1.862      4.416
+a4       28       2.246      5.666
+ad4      28       2.080      5.469
+b4       26       2.075      5.620
+a5       42       3.174      5.766
+ad5      43       3.155      6.412
+b5       40       3.345      5.559
+a6       56       4.476      6.137
+ad6      57       4.300      5.928
+b6       54       4.308      6.282
+a7       75       5.341      6.918
+ad7      76       5.550      7.165
+b7       70       5.616      7.015
+a8       90       6.951      7.451
+ad8      91       6.710      7.214
+b8       86       6.593      7.259
+BENCH_DONE

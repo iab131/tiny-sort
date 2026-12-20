@@ -1,0 +1,13 @@
+name: check on x86
+on: [push, workflow_dispatch]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check every routine on every tie pattern, then time them
+        run: |
+          python3 bench/gen_sorts.py
+          gcc -O2 -o bench/bench bench/bench.c bench/sorts.s
+          grep -m1 "model name" /proc/cpuinfo
+          ./bench/bench

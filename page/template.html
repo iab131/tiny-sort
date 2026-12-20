@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shorter tiny sorts</title>
-<meta name="claude:search" content="An explainer of short branchless x86-64 assembly routines that sort 3 to 8 integers, compared with DeepMind's AlphaDev. A step-through simulator runs each routine on numbers you choose, showing registers, compares and stores line by line. Bar charts compare instruction counts and the mix of loads, copies, compares and conditional moves. Like a superoptimizer results write-up.">
+<meta name="claude:search" content="An explainer of short branchless x86-64 assembly routines that sort 3 to 8 integers, compared with DeepMind's AlphaDev, with timings on real CPUs. A step-through simulator runs each routine on numbers you choose, showing registers, compares and stores line by line. Bar charts compare instruction counts and the mix of loads, copies, compares and conditional moves. Like a superoptimizer results write-up.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
@@ -165,13 +165,13 @@ ul{padding-left:20px;margin:0}li{margin-bottom:10px;max-width:68ch}
       <h2>Why every input is covered</h2>
       <p>These routines only compare numbers and move them. So the result depends only on the order of the inputs, not on their values. For 8 numbers there are</p>
       <p class="big">545,835</p>
-      <p>possible orders, ties included. The checker runs all of them, plus 20,000 random 32-bit inputs, with random junk in the unused registers. It also runs AlphaDev's own code and gets their published counts: 17, 28, 43, 57, 76 and 91.</p>
+      <p>possible orders, ties included. The checker runs all of them, plus 20,000 random 32-bit inputs, with random junk in the unused registers. It also runs AlphaDev's own code and gets their published counts: 17, 28, 43, 57, 76 and 91. Every routine then passed the same check natively on five real x86 chips.</p>
     </div>
     <div>
-      <h2>What is not shown</h2>
+      <h2>Limits</h2>
       <ul>
-        <li><b>Speed.</b> Fewer instructions is not the same as faster. The search ran on an ARM Mac with no x86 translator, so nothing was timed.</li>
-        <li><b>Registers.</b> Some routines use more registers than AlphaDev's. As in AlphaDev's code, saving the extra ones (<code>rbx</code>, <code>r12</code>–<code>r15</code>) is left to the compiler and not counted.</li>
+        <li><b>Speed.</b> Shorter is not always faster. Timed on five x86 chips (two Intel Xeons, AMD EPYC Zen 3 and Zen 4), our sort of 7 was as fast or up to 9% faster everywhere. Our sorts of 6 and 8 were 1 to 11% slower. The search aimed for fewer instructions, not less time.</li>
+        <li><b>Registers.</b> As in AlphaDev's counts, saving callee-saved registers (<code>rbx</code>, <code>r12</code>–<code>r15</code>) is not counted. Our sorts of 7 and 8 need fewer of those saves than AlphaDev's.</li>
         <li><b>Other contests.</b> Neri (2023) and Mimicry (2023) wrote shorter sort-3 and sort-4 routines with lookup tables, carry tricks or SIMD. Those use different instructions.</li>
       </ul>
     </div>
