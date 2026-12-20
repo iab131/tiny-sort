@@ -58,7 +58,7 @@ Each routine saves the callee-saved registers it uses (push/pop), and that cost 
 libc++ (LLVM's C++ standard library) has special code only for 2 to 5 numbers, so we also searched for the
 *fastest* sorts of 3, 4 and 5, not the shortest. The search (`SPEED=` in `search.c`) estimates speed by the
 longest chain of instructions that wait on each other, and saves every near-best variant (`DUMPSLACK=`).
-About 50,000 variants were checked and timed natively on an AMD EPYC Zen 4 server; 12 finalists were then
+About 45,000 variants were checked and timed natively on an AMD EPYC Zen 4 server; 12 finalists were then
 timed 9 times each (separate processes) on five chips. Each finalist passed every tie pattern on every chip.
 
 Best finalist per size, time per sort vs AlphaDev's routine, throughput / latency (minus means ours is faster):
