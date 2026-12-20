@@ -78,8 +78,8 @@ What this means:
   on two of them. AlphaDev's sort3 throughput also jumps between two levels from run to run on some chips.
 - So this is a modest gain, not a clear win on every chip. sort5 comes closest: same throughput everywhere,
   and lower latency on four of five chips.
-- Against what C++ programs run today (libc++'s C++ code built by clang), our sort5 is 2–16% faster in
-  throughput and 14–26% faster in latency on every chip. But AlphaDev's assembly already beats libc++ by
+- Against what C++ programs run today (libc++'s C++ code built by clang), our sort5 is 2–13% faster in
+  throughput and 14–25% faster in latency on every chip. But AlphaDev's assembly already beats libc++ by
   similar amounts, so most of that gain comes from hand-written assembly, not from our search.
 - libc++ ships C++, not assembly, and a compiler is free to reorder instructions. These timings hold for the
   exact instruction order in `best/fast_sort*.s`; whether a C++ version keeps the gain is not tested.
