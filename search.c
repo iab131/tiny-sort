@@ -63,36 +63,59 @@ static inline int cond(int c, int s) {  // s = sign(x - y) of the last "cmp x, y
   }
 }
 
+// Static speed estimate, set by cost(): the longest chain of instructions that wait on each other
+// (load 5 cycles, cmp and cmov 1, register mov 0 as CPUs rename it) plus LAM cycles per instruction.
+static double score, LAM = -1;
+static const unsigned char CMASK[NCOND] = {1, 3, 4, 6, 2, 5};  // flag outcomes (lt=1, eq=2, gt=4) a cond accepts
+
 // cost = sum over outputs of the fewest wrong tests among all tapped values
 static int cost(const Ins *p, int *len, const Tests *X) {
   static signed char reg[MAXR + 8][MAXT], fl[MAXT];
-  int ns = 0, n = 0, T = X->T;
+  int ns = 0, n = 0, T = X->T, bad = 0, flagdef = 0, fready = 0, ready[MAXR + 8], sttime[MAXR + MAXL];
+  // def[r]: flag outcomes under which r holds a real value (7 = always). Junk from never-set registers
+  // may equal an input on a real CPU, so a cmp may only read registers that always hold real values.
+  unsigned char def[MAXR + 8];
+  for (int r = 0; r < R + M; r++) { def[r] = r >= R || (r < N && !M) ? 7 : 0; ready[r] = r >= R || (r < N && !M) ? 5 : 0; }
   for (int r = 0; r < R; r++) for (int t = 0; t < T; t++) reg[r][t] = r < N && !M ? X->in[t][r] : X->junk[t];
   for (int r = 0; r < M; r++) for (int t = 0; t < T; t++) reg[R + r][t] = X->in[t][r];
-  if (!M) for (int r = 0; r < N; r++) memcpy(st[ns++], reg[r], T);
+  if (!M) for (int r = 0; r < N; r++) { sttime[ns] = 5; memcpy(st[ns++], reg[r], T); }
   memset(fl, 2, T);
   for (int i = 0; i < L; i++) {
     Ins x = p[i];
     if (x.op == NOP) continue;
     n++;
-    if (x.op == MOV) memcpy(reg[x.a], reg[x.b], T);
-    else if (x.op == CMP) { for (int t = 0; t < T; t++) fl[t] = (reg[x.a][t] > reg[x.b][t]) - (reg[x.a][t] < reg[x.b][t]); continue; }
-    else for (int t = 0; t < T; t++) { if (fl[t] == 2) reg[x.a][t] = X->junk[t]; else if (cond(x.c, fl[t])) reg[x.a][t] = reg[x.b][t]; }
+    if (x.op == MOV) { memcpy(reg[x.a], reg[x.b], T); def[x.a] = def[x.b]; ready[x.a] = ready[x.b]; }
+    else if (x.op == CMP) {
+      for (int t = 0; t < T; t++) fl[t] = (reg[x.a][t] > reg[x.b][t]) - (reg[x.a][t] < reg[x.b][t]);
+      bad += def[x.a] != 7 || def[x.b] != 7;
+      for (int r = 0; r < R; r++) if (def[r] != 7) def[r] = 0;  // partial values were tied to the old flags
+      flagdef = 1; fready = (ready[x.a] > ready[x.b] ? ready[x.a] : ready[x.b]) + 1;
+      continue;
+    } else {
+      for (int t = 0; t < T; t++) { if (fl[t] == 2) reg[x.a][t] = X->junk[t]; else if (cond(x.c, fl[t])) reg[x.a][t] = reg[x.b][t]; }
+      unsigned char cm = CMASK[x.c];
+      def[x.a] = flagdef ? (unsigned char)((def[x.b] == 7 ? cm : 0) | (def[x.a] & ~cm)) : 0;
+      int m = ready[x.a] > ready[x.b] ? ready[x.a] : ready[x.b];
+      ready[x.a] = (m > fready ? m : fready) + 1;
+    }
+    sttime[ns] = ready[x.a];
     memcpy(st[ns++], reg[x.a], T);
   }
-  int tot = 0;
+  int tot = 0, crit = 0;
   for (int o = 0; o < N; o++) {
-    int best = T;
+    int best = T, when = 0;
     for (int s = 0; s < ns && best; s++) {
       int m = 0;
       for (int t0 = 0; t0 < T && m < best; t0 += 256)  // stop early once this tap is no better
         for (int t = t0; t < T && t < t0 + 256; t++) m += st[s][t] != X->target[o][t];
-      if (m < best) best = m;
+      if (m < best) { best = m; when = sttime[s]; }
     }
     tot += best;
+    if (when > crit) crit = when;
   }
   *len = n;
-  return tot;
+  score = crit + 1 + (LAM < 0 ? 0 : LAM * n);  // +1: the last store
+  return tot + bad * T * N;
 }
 
 static void randins(Ins *x) {
@@ -153,30 +176,52 @@ int main(int argc, char **argv) {
     if (nstart > L) { fprintf(stderr, "start program longer than SLOTS\n"); return 1; }
   }
   clock_t end = clock() + (clock_t)(secs * CLOCKS_PER_SEC);
-  int bestlen = 1 << 30; long iters = 0;
+  long iters = 0;
+  // env SPEED=lam: once correct, minimise the speed estimate (chain + lam per instruction), not the length
+  if (getenv("SPEED")) LAM = atof(getenv("SPEED"));
+  double bestobj = 1e9;
+  // env DUMP=K: also print every distinct correct program whose length (or speed estimate, with SPEED) is <= K
+  // env DUMPSLACK=x instead: every distinct correct program within x of the best found so far
+  double dumpmax = getenv("DUMP") ? atof(getenv("DUMP")) : -1; long dumped = 0;
+  double slack = getenv("DUMPSLACK") ? atof(getenv("DUMPSLACK")) : -1;
+  static unsigned long long seen[1 << 22];
   while (clock() < end) {  // restarts
     for (int i = 0; i < L; i++) { if (nstart) p[i] = (Ins){NOP, 0, 0, 0}; else randins(&p[i]); }
     for (int i = 0; i < nstart; i++) p[i] = start[i];
     if (beta0 < 0) beta = 1.5 + rnd(1000) / 100.0;
-    int len, c = cost(p, &len, &S);
+    int len, c = cost(p, &len, &S); double sc = score;
     for (long it = 0; it < 4000000 && clock() < end; it++, iters++) {
       memcpy(q, p, sizeof(Ins) * L);
       mutate(q); if (rnd(2)) mutate(q);
-      int ql, qc = cost(q, &ql, &S);
-      double d = (qc - c) + (qc == 0 && c == 0 ? 0.3 * (ql - len) : 0);  // once correct, pull toward shorter
-      if (d <= 0 || exp(-beta * d) * 4294967296.0 > rnd(4294967295U)) { memcpy(p, q, sizeof(Ins) * L); c = qc; len = ql; }
-      if (c == 0 && len < bestlen) {
+      int ql, qc = cost(q, &ql, &S); double qs = score;
+      double d = (qc - c) + (qc == 0 && c == 0 ? (LAM < 0 ? 0.3 * (ql - len) : qs - sc) : 0);  // once correct, pull toward the goal
+      if (d <= 0 || exp(-beta * d) * 4294967296.0 > rnd(4294967295U)) {
+        memcpy(p, q, sizeof(Ins) * L); c = qc; len = ql; sc = qs;
+        double obj = LAM < 0 ? len : sc;
+        if (c == 0 && (obj <= dumpmax || (slack >= 0 && obj <= bestobj + slack)) && dumped < 200000) {
+          unsigned long long h = 1469598103934665603ULL;  // FNV-1a over the real instructions
+          for (int i = 0; i < L; i++) if (p[i].op != NOP) { h = (h ^ (p[i].op | p[i].a << 8 | p[i].b << 16 | p[i].c << 24)) * 1099511628211ULL; }
+          unsigned k = h & ((1 << 22) - 1);
+          while (seen[k] && seen[k] != h) k = (k + 1) & ((1 << 22) - 1);
+          int fl;
+          if (!seen[k] && (same || !cost(p, &fl, &F))) {
+            seen[k] = h; dumped++;
+            printf("CAND core=%d score=%.2f\n", len, sc); print(p, stdout); printf("END\n");
+          }
+        }
+      }
+      if (c == 0 && (LAM < 0 ? len : sc) < bestobj) {
         int fl;
         if (!same && cost(p, &fl, &F)) {  // passed the sample only: add tests and keep going
           for (int k = 0; k < 20; k++) { randpattern(v); addtest(&S, v); }
-          c = cost(p, &len, &S); continue;
+          c = cost(p, &len, &S); sc = score; continue;
         }
-        bestlen = len;
-        printf("FOUND core=%d total=%d\n", len, len + (M ? N : 2 * N));
+        bestobj = LAM < 0 ? len : sc;
+        printf("FOUND core=%d total=%d score=%.2f\n", len, len + (M ? N : 2 * N), sc);
         print(p, stdout); printf("END\n"); fflush(stdout);
       }
     }
   }
-  fprintf(stderr, "iters=%ld best core=%d tests=%d\n", iters, bestlen, S.T);
+  fprintf(stderr, "iters=%ld best=%.2f tests=%d\n", iters, bestobj, S.T);
   return 0;
 }

@@ -53,7 +53,40 @@ sort6 and 90-instruction sort8 are shorter but slower. The search optimised leng
 Full numbers, including the memory-operand versions, are in `bench/summary.md` and `bench/results/`.
 Each routine saves the callee-saved registers it uses (push/pop), and that cost is included.
 
-## Limits
+## Speed search: sorts of 3, 4 and 5 numbers
+
+libc++ (LLVM's C++ standard library) has special code only for 2 to 5 numbers, so we also searched for the
+*fastest* sorts of 3, 4 and 5, not the shortest. The search (`SPEED=` in `search.c`) estimates speed by the
+longest chain of instructions that wait on each other, and saves every near-best variant (`DUMPSLACK=`).
+About 50,000 variants were checked and timed natively on an AMD EPYC Zen 4 server; 12 finalists were then
+timed 9 times each (separate processes) on five chips. Each finalist passed every tie pattern on every chip.
+
+Best finalist per size, time per sort vs AlphaDev's routine, throughput / latency (minus means ours is faster):
+
+| CPU | sort3 (18 instr) | sort4 (27 instr) | sort5 (43 instr) |
+|---|---|---|---|
+| AMD EPYC 7B13 (Zen 3), c2d | +0% / **-12%** | -0% / **-3%** | +0% / **-10%** |
+| AMD EPYC 7B13 (Zen 3), n2d | +0% / **-12%** | -1% / **-3%** | -0% / **-10%** |
+| AMD EPYC 9J14 (Zen 4) | +13% / **-7%** | **-10%** / **-5%** | +0% / **-7%** |
+| Intel Xeon Platinum 8581C | +1% / **-8%** | +0% / **-2%** | -0% / +1% |
+| Intel Xeon @ 2.80GHz, n2 | +5% / **-3%** | +4% / **-2%** | +0% / **-3%** |
+
+What this means:
+- **Latency** (one sort waiting for the last) is lower than AlphaDev's on almost every chip: 2–12% for sort3
+  and sort4, 3–10% for sort5 except +1% on the newest Intel.
+- **Throughput** (many independent sorts) is the same as AlphaDev's on most chips, but sort3 is 5–13% worse
+  on two of them. AlphaDev's sort3 throughput also jumps between two levels from run to run on some chips.
+- So this is a modest gain, not a clear win on every chip. sort5 comes closest: same throughput everywhere,
+  and lower latency on four of five chips.
+- Against what C++ programs run today (libc++'s C++ code built by clang), our sort5 is 2–16% faster in
+  throughput and 14–26% faster in latency on every chip. But AlphaDev's assembly already beats libc++ by
+  similar amounts, so most of that gain comes from hand-written assembly, not from our search.
+- libc++ ships C++, not assembly, and a compiler is free to reorder instructions. These timings hold for the
+  exact instruction order in `best/fast_sort*.s`; whether a C++ version keeps the gain is not tested.
+
+Files: `best/fast_sort3_18.s`, `best/fast_sort4_27.s`, `best/fast_sort5_43.s`; all finalists, every run and
+`summary.md` (worst case over chips) in `bench/final/`; `bench/libcxx_sorts.c` is libc++'s code rewritten in C.
+
 
 - **Registers.** Like AlphaDev's counts, ours do not count saving callee-saved registers (rbx, rbp,
   r12–r15); our sort7 and sort8 need fewer of those saves than AlphaDev's.

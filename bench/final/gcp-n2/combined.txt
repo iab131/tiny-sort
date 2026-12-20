@@ -1,0 +1,55 @@
+check ad3  17 instr: OK (13 tie patterns + 200000 random)
+check b3   15 instr: OK (13 tie patterns + 200000 random)
+check p10155_3 17 instr: OK (13 tie patterns + 200000 random)
+check p5623_3 18 instr: OK (13 tie patterns + 200000 random)
+check p9890_3 18 instr: OK (13 tie patterns + 200000 random)
+check q4791_3 16 instr: OK (13 tie patterns + 200000 random)
+check a4   28 instr: OK (75 tie patterns + 200000 random)
+check ad4  28 instr: OK (75 tie patterns + 200000 random)
+check b4   26 instr: OK (75 tie patterns + 200000 random)
+check p6117_4 27 instr: OK (75 tie patterns + 200000 random)
+check p8973_4 29 instr: OK (75 tie patterns + 200000 random)
+check q4867_4 27 instr: OK (75 tie patterns + 200000 random)
+check q5034_4 27 instr: OK (75 tie patterns + 200000 random)
+check a5   42 instr: OK (541 tie patterns + 200000 random)
+check ad5  43 instr: OK (541 tie patterns + 200000 random)
+check b5   40 instr: OK (541 tie patterns + 200000 random)
+check p4098_5 43 instr: OK (541 tie patterns + 200000 random)
+check p5058_5 45 instr: OK (541 tie patterns + 200000 random)
+check q1453_5 45 instr: OK (541 tie patterns + 200000 random)
+check q2415_5 45 instr: OK (541 tie patterns + 200000 random)
+check lcc3  0 instr: OK (13 tie patterns + 200000 random)
+check lcc4  0 instr: OK (75 tie patterns + 200000 random)
+check lcc5  0 instr: OK (541 tie patterns + 200000 random)
+check lcg3  0 instr: OK (13 tie patterns + 200000 random)
+check lcg4  0 instr: OK (75 tie patterns + 200000 random)
+check lcg5  0 instr: OK (541 tie patterns + 200000 random)
+
+ns per sort, median over 9 separate runs (lower is better)
+name       instr throughput   latency   throughput range   latency range
+ad3           17      1.537     6.218   1.52-1.57   6.21-6.22
+b3            15      1.866     6.188   1.83-1.88   6.18-6.19
+p10155_3      17      1.583     6.312   1.56-1.59   6.25-6.32
+p5623_3       18      1.617     6.061   1.61-1.64   6.05-6.06
+p9890_3       18      1.589     6.143   1.55-1.60   6.14-6.15
+q4791_3       16      1.496     6.060   1.49-1.50   6.06-6.06
+a4            28      2.305     7.433   2.25-2.37   7.43-7.44
+ad4           28      2.083     7.458   2.08-2.09   7.45-7.48
+b4            26      2.089     7.520   2.08-2.12   7.52-7.53
+p6117_4       27      2.169     7.317   2.13-2.19   7.31-7.33
+p8973_4       29      2.223     7.517   2.17-2.25   7.51-7.52
+q4867_4       27      2.246     7.494   2.22-2.26   7.49-7.50
+q5034_4       27      2.185     7.321   2.17-2.20   7.31-7.33
+a5            42      3.165     8.225   3.16-3.18   8.21-8.23
+ad5           43      3.168     8.631   3.14-3.24   8.62-8.68
+b5            40      3.329     8.227   3.31-3.34   8.22-8.23
+p4098_5       43      3.173     8.386   3.16-3.18   8.38-8.40
+p5058_5       45      3.252     8.303   3.21-3.27   8.30-8.34
+q1453_5       45      3.178     8.340   3.17-3.20   8.33-8.34
+q2415_5       45      3.229     8.608   3.21-3.26   8.60-8.63
+lcc3           0      3.255     7.237   3.09-3.48   6.97-7.48
+lcc4           0      2.074     7.361   2.07-2.08   7.36-7.37
+lcc5           0      3.495     9.762   3.46-3.57   9.75-9.78
+lcg3           0      1.498     6.224   1.49-1.50   6.22-6.23
+lcg4           0      2.547     8.778   2.51-2.65   8.75-8.80
+lcg5           0      3.171     8.634   3.16-3.19   8.62-8.64

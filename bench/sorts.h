@@ -15,6 +15,12 @@ void sort_b7(int *);
 void sort_a8(int *);
 void sort_ad8(int *);
 void sort_b8(int *);
+void lcc_sort3(int *);
+void lcc_sort4(int *);
+void lcc_sort5(int *);
+void lcg_sort3(int *);
+void lcg_sort4(int *);
+void lcg_sort5(int *);
 static struct { const char *name; void (*f)(int *); int n, count; } SORTS[] = {
   {"ad3", sort_ad3, 3, 17},
   {"b3", sort_b3, 3, 15},
@@ -33,4 +39,10 @@ static struct { const char *name; void (*f)(int *); int n, count; } SORTS[] = {
   {"a8", sort_a8, 8, 90},
   {"ad8", sort_ad8, 8, 91},
   {"b8", sort_b8, 8, 86},
+  {"lcc3", lcc_sort3, 3, 0},
+  {"lcc4", lcc_sort4, 4, 0},
+  {"lcc5", lcc_sort5, 5, 0},
+  {"lcg3", lcg_sort3, 3, 0},
+  {"lcg4", lcg_sort4, 4, 0},
+  {"lcg5", lcg_sort5, 5, 0},
 };

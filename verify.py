@@ -5,16 +5,21 @@ Writes program.s (AT&T asm, the same style as AlphaDev's sort functions) and che
 every input with values 0..N-1 (all orderings, with ties), and random full-range ints,
 with random junk in the unused registers.
 """
-import itertools, random, subprocess, sys, tempfile, os
-from unicorn import Uc, UC_ARCH_X86, UC_MODE_64
-from unicorn.x86_const import *
+import functools, itertools, random, subprocess, sys, tempfile, os
+
+try:  # the emulator is only needed for check(); to_asm() runs without it
+    from unicorn import Uc, UC_ARCH_X86, UC_MODE_64
+    from unicorn.x86_const import *
+except ImportError:
+    pass
 
 REGS = ["eax", "ecx", "edx", "esi", "r8d", "r9d", "r10d", "r11d", "ebx", "ebp", "r12d", "r13d", "r14d", "r15d"]
-UREG = [UC_X86_REG_RAX, UC_X86_REG_RCX, UC_X86_REG_RDX, UC_X86_REG_RSI,
+UREG = lambda: [UC_X86_REG_RAX, UC_X86_REG_RCX, UC_X86_REG_RDX, UC_X86_REG_RSI,
         UC_X86_REG_R8, UC_X86_REG_R9, UC_X86_REG_R10, UC_X86_REG_R11, UC_X86_REG_RBX,
         UC_X86_REG_RBP, UC_X86_REG_R12, UC_X86_REG_R13, UC_X86_REG_R14, UC_X86_REG_R15]
 
 
+@functools.lru_cache(None)
 def patterns(n):
     """Every tie pattern: tuples whose values are exactly 0..k for some k. mov/cmp/cmov only see
     the order of the inputs, so passing all of these proves the program correct for every input."""
@@ -59,7 +64,8 @@ def to_asm(n, lines):
             c = op[4:]
             f = {"l": lambda s: s < 0, "le": lambda s: s <= 0, "g": lambda s: s > 0,
                  "ge": lambda s: s >= 0, "e": lambda s: s == 0, "ne": lambda s: s != 0}[c]
-            vals[a] = [y if f(s) else x for x, y, s in zip(vals[a], bv, flags)]
+            # before any cmp the flags are junk, so the result is junk too (a correct program never uses it)
+            vals[a] = [10**9 + 99 if s is None else y if f(s) else x for x, y, s in zip(vals[a], bv, flags)]
             out.append(f"cmov{c} {bs}, %{REGS[a]}")
         tap(k)
     assert len(stored) == n, f"outputs never produced: {set(range(n)) - stored}"
@@ -88,7 +94,7 @@ def check(n, code, rounds=20000):
             for _ in range(rounds)]
     for t in full + rand:
         mu.mem_write(BUF, b"".join(x.to_bytes(4, "little", signed=True) for x in t))
-        for r in UREG:
+        for r in UREG():
             mu.reg_write(r, rng.getrandbits(64))
         mu.reg_write(UC_X86_REG_RDI, BUF)
         mu.emu_start(CODE, CODE + len(code))

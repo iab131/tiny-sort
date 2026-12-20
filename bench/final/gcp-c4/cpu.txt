@@ -1,0 +1,1 @@
+model name: INTEL(R) XEON(R) PLATINUM 8581C CPU @ 2.30GHz

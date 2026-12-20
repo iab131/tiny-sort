@@ -1,0 +1,55 @@
+check ad3  17 instr: OK (13 tie patterns + 200000 random)
+check b3   15 instr: OK (13 tie patterns + 200000 random)
+check p10155_3 17 instr: OK (13 tie patterns + 200000 random)
+check p5623_3 18 instr: OK (13 tie patterns + 200000 random)
+check p9890_3 18 instr: OK (13 tie patterns + 200000 random)
+check q4791_3 16 instr: OK (13 tie patterns + 200000 random)
+check a4   28 instr: OK (75 tie patterns + 200000 random)
+check ad4  28 instr: OK (75 tie patterns + 200000 random)
+check b4   26 instr: OK (75 tie patterns + 200000 random)
+check p6117_4 27 instr: OK (75 tie patterns + 200000 random)
+check p8973_4 29 instr: OK (75 tie patterns + 200000 random)
+check q4867_4 27 instr: OK (75 tie patterns + 200000 random)
+check q5034_4 27 instr: OK (75 tie patterns + 200000 random)
+check a5   42 instr: OK (541 tie patterns + 200000 random)
+check ad5  43 instr: OK (541 tie patterns + 200000 random)
+check b5   40 instr: OK (541 tie patterns + 200000 random)
+check p4098_5 43 instr: OK (541 tie patterns + 200000 random)
+check p5058_5 45 instr: OK (541 tie patterns + 200000 random)
+check q1453_5 45 instr: OK (541 tie patterns + 200000 random)
+check q2415_5 45 instr: OK (541 tie patterns + 200000 random)
+check lcc3  0 instr: OK (13 tie patterns + 200000 random)
+check lcc4  0 instr: OK (75 tie patterns + 200000 random)
+check lcc5  0 instr: OK (541 tie patterns + 200000 random)
+check lcg3  0 instr: OK (13 tie patterns + 200000 random)
+check lcg4  0 instr: OK (75 tie patterns + 200000 random)
+check lcg5  0 instr: OK (541 tie patterns + 200000 random)
+
+ns per sort, median of 400 passes of 4096 arrays (lower is better)
+name  instr  throughput    latency
+ad3      17       1.206      3.914
+b3       15       1.322      5.529
+p10155_3     17       1.208      4.315
+p5623_3     18       1.216      3.598
+p9890_3     18       1.206      3.850
+q4791_3     16       1.206      3.727
+a4       28       1.804      4.995
+ad4      28       1.565      5.125
+b4       26       1.565      5.551
+p6117_4     27       1.566      5.016
+p8973_4     29       1.567      5.221
+q4867_4     27       1.566      5.141
+q5034_4     27       1.567      5.147
+a5       42       2.523      5.788
+ad5      43       2.527      5.910
+b5       40       2.520      6.043
+p4098_5     43       2.518      5.993
+p5058_5     45       2.526      5.900
+q1453_5     45       2.518      5.863
+q2415_5     45       2.518      5.835
+lcc3      0       2.400      5.693
+lcc4      0       1.566      5.153
+lcc5      0       2.554      8.034
+lcg3      0       1.206      4.022
+lcg4      0       1.619      5.849
+lcg5      0       2.543      5.860
