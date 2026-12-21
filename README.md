@@ -107,7 +107,7 @@ Setup: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt` (nee
 - `starts/`: start programs. `runs/`: raw search logs.
 - `records.md`: the published numbers and their sources.
 - `page/`: the explainer page; `wrangler.jsonc` deploys it to tinysort.enhebai.com (`npx -y wrangler@4 deploy`).
-- `bench/`: native check and timing on x86-64 Linux: `python3 bench/gen_sorts.py && gcc -O2 -o b bench/bench.c bench/sorts.s && ./b`.
+- `bench/`: native check and timing on x86-64 Linux: `python3 bench/gen_sorts.py && gcc -O2 -Ibench -o b bench/bench.c bench/sorts.s bench/libcxx_clang.s bench/libcxx_sorts.c '-DLC(x)=lcg_##x' && ./b`.
 
 ## Credit
 

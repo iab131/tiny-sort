@@ -8,6 +8,6 @@ jobs:
       - name: Check every routine on every tie pattern, then time them
         run: |
           python3 bench/gen_sorts.py
-          gcc -O2 -o bench/bench bench/bench.c bench/sorts.s
+          gcc -O2 -Ibench -o bench/bench bench/bench.c bench/sorts.s bench/libcxx_clang.s bench/libcxx_sorts.c "-DLC(x)=lcg_##x"
           grep -m1 "model name" /proc/cpuinfo
           ./bench/bench
