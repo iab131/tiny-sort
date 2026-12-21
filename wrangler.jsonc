@@ -1,0 +1,8 @@
+{
+  // The explainer page as a static site on Cloudflare Workers: page/ is served as is (minus page/.assetsignore).
+  // Deploy: npx -y wrangler@4 deploy   (rebuild page/index.html from page/template.html first if it changed)
+  "name": "tiny-sort",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./page" },
+  "routes": [{ "pattern": "tinysort.enhebai.com", "custom_domain": true }]
+}

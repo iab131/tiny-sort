@@ -4,3 +4,4 @@ search
 .DS_Store
 __pycache__/
 bench/bench
+.wrangler/

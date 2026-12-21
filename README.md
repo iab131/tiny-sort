@@ -3,6 +3,8 @@
 In 2023 DeepMind's AlphaDev found short assembly routines that sort 3 to 8 integers, and the sort3 and sort5
 routines went into LLVM's C++ standard library. This folder searches for shorter routines of the same kind.
 
+Interactive explainer: https://tinysort.enhebai.com (step through every routine on numbers you choose).
+
 ## Results (instruction count, lower is better)
 
 | Numbers sorted | AlphaDev code (GitHub) | AlphaDev paper | Ullrich & Hack 2024 | **Ours, AlphaDev's rules** | **Ours, memory operands** |
@@ -104,6 +106,7 @@ Setup: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt` (nee
 - `best/`: the shortest verified programs, as search output (`.txt`) and as x86 assembly (`.s`).
 - `starts/`: start programs. `runs/`: raw search logs.
 - `records.md`: the published numbers and their sources.
+- `page/`: the explainer page; `wrangler.jsonc` deploys it to tinysort.enhebai.com (`npx -y wrangler@4 deploy`).
 - `bench/`: native check and timing on x86-64 Linux: `python3 bench/gen_sorts.py && gcc -O2 -o b bench/bench.c bench/sorts.s && ./b`.
 
 ## Credit
