@@ -20,7 +20,8 @@
 body.plain { --bg: #0d1828; }
 .credit { margin: 0; font-size: 13px; color: var(--dim); }
 .fig { overflow-x: auto; border: 1px dashed var(--line); padding: 12px 14px; container-type: inline-size; }
-.fig pre { font-size: max(8px, min(12px, calc(100cqi / (var(--cols, 40) * 0.6)))); line-height: 1.3; width: max-content; }
+.fig pre { font-size: max(9px, min(14px, calc(100cqi / (var(--cols, 40) * 0.6)))); line-height: 1.3; width: max-content; }
+.fig pre.tbl { line-height: 1.2; } /* close enough for the box lines to join */
 .fig .a { color: var(--accent); }
 .fig .d { color: var(--dim); }
 .fig .t { color: var(--teal); }
@@ -38,7 +39,7 @@ pre.code { -webkit-user-select: text; user-select: text; } /* real code may be c
 .sim button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 .sim button:disabled { opacity: 0.35; cursor: default; }
 .sim input { font-size: 16px; width: min(100%, 24ch); }
-.sim .fig pre { --cols: 46; }
+.sim .fig { --cols: 58; } /* 8 memory boxes are 57 characters wide */
 .sim .st { margin: 0; min-height: 3.2em; font-size: 14px; }
 .sim .st b { color: var(--accent); font-weight: 500; }
 </style>
@@ -78,15 +79,18 @@ cmovg %edx, %ecx    <span class="d">if a &gt; b: b = old a   (the max)</span></p
       <h2>Shorter routines</h2>
       <p>Under AlphaDev's exact rules, mine are one instruction shorter for 6, 7 and 8 numbers. If <code>cmp</code> and <code>cmov</code> may also read straight from memory, which is normal x86 but something AlphaDev's code never does, every size gets shorter.</p>
       <figure>
-        <div class="fig" style="--cols:53"><pre role="img" aria-label="Instruction counts for AlphaDev, mine under AlphaDev's rules, and mine with memory reads, for 3 to 8 numbers.">
-numbers    alphadev    mine     mine + memory reads
-   3             17      17<span class="a">                      15</span>
-   4             28      28<span class="a">                      26</span>
-   5             43<span class="a">      42</span><span class="a">                      40</span>
-   6             57<span class="a">      56</span><span class="a">                      54</span>
-   7             76<span class="a">      75</span><span class="a">                      70</span>
-   8             91<span class="a">      90</span><span class="a">                      86</span></pre></div>
-        <figcaption>Instructions, loads and stores included. Amber: shorter than AlphaDev.</figcaption>
+        <div class="fig" style="--cols:52"><pre class="tbl" role="img" aria-label="Instruction counts for AlphaDev, mine under AlphaDev's rules, and mine with memory reads, for 3 to 8 numbers.">
+<span class="d">┌─────────┬──────────┬──────┬────────────────────┐</span>
+<span class="d">│</span> numbers <span class="d">│</span> alphadev <span class="d">│</span> mine <span class="d">│</span> mine, memory reads <span class="d">│</span>
+<span class="d">├─────────┼──────────┼──────┼────────────────────┤</span>
+<span class="d">│</span>    3    <span class="d">│</span>       17 <span class="d">│</span>   17 <span class="d">│</span> <span class="a">                15</span> <span class="d">│</span>
+<span class="d">│</span>    4    <span class="d">│</span>       28 <span class="d">│</span>   28 <span class="d">│</span> <span class="a">                26</span> <span class="d">│</span>
+<span class="d">│</span>    5    <span class="d">│</span>       43 <span class="d">│</span> <span class="a">  42</span> <span class="d">│</span> <span class="a">                40</span> <span class="d">│</span>
+<span class="d">│</span>    6    <span class="d">│</span>       57 <span class="d">│</span> <span class="a">  56</span> <span class="d">│</span> <span class="a">                54</span> <span class="d">│</span>
+<span class="d">│</span>    7    <span class="d">│</span>       76 <span class="d">│</span> <span class="a">  75</span> <span class="d">│</span> <span class="a">                70</span> <span class="d">│</span>
+<span class="d">│</span>    8    <span class="d">│</span>       91 <span class="d">│</span> <span class="a">  90</span> <span class="d">│</span> <span class="a">                86</span> <span class="d">│</span>
+<span class="d">└─────────┴──────────┴──────┴────────────────────┘</span></pre></div>
+        <figcaption>Instructions, loads and stores included. Amber means shorter than AlphaDev.</figcaption>
       </figure>
       <p>Mine make exactly as many compares as AlphaDev's. The saving is all in loads and plain copies, the instructions that only move numbers around.</p>
     </section>
@@ -99,7 +103,7 @@ numbers    alphadev    mine     mine + memory reads
         <div class="row" role="group" aria-label="Which routine"><span class="k">routine</span><span id="vs"></span></div>
         <div class="row"><label class="k" for="nums">input</label><input id="nums" inputmode="numeric" autocomplete="off"><button id="shuf">shuffle</button></div>
         <div class="row"><span class="k"></span><button id="back">back</button><button id="step">step</button><button id="play">play</button><button id="end">to the end</button><button id="reset">reset</button></div>
-        <div class="fig"><pre id="view" role="img" aria-label="Memory, registers and the assembly listing at the current step."></pre></div>
+        <div class="fig"><pre id="view" class="tbl" role="img" aria-label="Memory, registers and the assembly listing at the current step."></pre></div>
         <p class="st" id="st" aria-live="polite"></p>
       </div>
     </section>
@@ -113,27 +117,26 @@ numbers    alphadev    mine     mine + memory reads
       <h2>Shorter isn't faster</h2>
       <p>I timed each routine on four kinds of CPU: 4,096 independent sorts back to back, the median of 400 runs. Only the sort of 7 is at least as fast as AlphaDev's everywhere. The shorter sorts of 6 and 8 are 1 to 11% slower.</p>
       <figure>
-        <div class="fig" style="--cols:62"><pre role="img" aria-label="Time per sort of my shortest routines against AlphaDev's on four CPUs. Sort of 6 and sort of 8 are slower on every CPU; sort of 7 is as fast or faster.">
-                   &lt;- faster|slower -&gt;
-
-sort of 6   56 vs 57 instructions
-  <span class="d">AMD Zen 3     </span>            |<span class="r">######</span>        +6%
-  <span class="d">AMD Zen 4     </span>            |<span class="r">####</span>          +4%
-  <span class="d">Xeon 8581C    </span>            |<span class="r">#######</span>       +7%
-  <span class="d">Xeon (n2)     </span>            |<span class="r">####</span>          +4%
-
-sort of 7   75 vs 76 instructions
-  <span class="d">AMD Zen 3     </span>   <span class="t">#########</span>|              -9%
-  <span class="d">AMD Zen 4     </span>      <span class="t">######</span>|              -6%
-  <span class="d">Xeon 8581C    </span>            <span class="t"></span>|               0%
-  <span class="d">Xeon (n2)     </span>        <span class="t">####</span>|              -4%
-
-sort of 8   90 vs 91 instructions
-  <span class="d">AMD Zen 3     </span>            |<span class="r">#</span>             +1%
-  <span class="d">AMD Zen 4     </span>            |<span class="r">###########</span>   +11%
-  <span class="d">Xeon 8581C    </span>            |<span class="r">#########</span>     +9%
-  <span class="d">Xeon (n2)     </span>            |<span class="r">####</span>          +4%</pre></div>
-        <figcaption>Change in time per sort against AlphaDev. One # is 1%.</figcaption>
+        <div class="fig" style="--cols:41"><pre class="tbl" role="img" aria-label="Time per sort of my shortest routines against AlphaDev's on four CPUs. Sort of 6 and sort of 8 are slower on every CPU; sort of 7 is as fast or faster.">
+<span class="d">┌───────────┬────────────┬────────────┐</span>
+<span class="d">│</span> size      <span class="d">│</span> cpu        <span class="d">│</span> throughput <span class="d">│</span>
+<span class="d">├───────────┼────────────┼────────────┤</span>
+<span class="d">│</span> <span class="a">sort of 6</span> <span class="d">│</span> AMD Zen 3  <span class="d">│</span> <span class="r">       +6%</span> <span class="d">│</span>
+<span class="d">│</span> <span class="d">56 vs 57 </span> <span class="d">│</span> AMD Zen 4  <span class="d">│</span> <span class="r">       +4%</span> <span class="d">│</span>
+<span class="d">│</span>           <span class="d">│</span> Xeon 8581C <span class="d">│</span> <span class="r">       +7%</span> <span class="d">│</span>
+<span class="d">│</span>           <span class="d">│</span> Xeon (n2)  <span class="d">│</span> <span class="r">       +4%</span> <span class="d">│</span>
+<span class="d">├───────────┼────────────┼────────────┤</span>
+<span class="d">│</span> <span class="a">sort of 7</span> <span class="d">│</span> AMD Zen 3  <span class="d">│</span> <span class="t">       -9%</span> <span class="d">│</span>
+<span class="d">│</span> <span class="d">75 vs 76 </span> <span class="d">│</span> AMD Zen 4  <span class="d">│</span> <span class="t">       -6%</span> <span class="d">│</span>
+<span class="d">│</span>           <span class="d">│</span> Xeon 8581C <span class="d">│</span> <span class="d">        0%</span> <span class="d">│</span>
+<span class="d">│</span>           <span class="d">│</span> Xeon (n2)  <span class="d">│</span> <span class="t">       -4%</span> <span class="d">│</span>
+<span class="d">├───────────┼────────────┼────────────┤</span>
+<span class="d">│</span> <span class="a">sort of 8</span> <span class="d">│</span> AMD Zen 3  <span class="d">│</span> <span class="r">       +1%</span> <span class="d">│</span>
+<span class="d">│</span> <span class="d">90 vs 91 </span> <span class="d">│</span> AMD Zen 4  <span class="d">│</span> <span class="r">      +11%</span> <span class="d">│</span>
+<span class="d">│</span>           <span class="d">│</span> Xeon 8581C <span class="d">│</span> <span class="r">       +9%</span> <span class="d">│</span>
+<span class="d">│</span>           <span class="d">│</span> Xeon (n2)  <span class="d">│</span> <span class="r">       +4%</span> <span class="d">│</span>
+<span class="d">└───────────┴────────────┴────────────┘</span></pre></div>
+        <figcaption>Change in time per sort against AlphaDev. Green minus is faster, red plus is slower. "56 vs 57" is my instruction count vs AlphaDev's.</figcaption>
       </figure>
     </section>
 
@@ -141,39 +144,26 @@ sort of 8   90 vs 91 instructions
       <h2>Searching for speed</h2>
       <p>LLVM's C++ library only has special code for 2 to 5 numbers, so for 3, 4 and 5 I changed the goal. The search now aims for the shortest chain of instructions that wait on each other, and keeps every near-best variant. I timed about 45,000 of them on one server, then the best 12 on four kinds of CPU, 9 runs each.</p>
       <figure>
-        <div class="fig" style="--cols:62"><pre role="img" aria-label="Latency and throughput of my fastest sorts of 3, 4 and 5 against AlphaDev's on four CPUs. Latency is lower in 11 of 12 cases; throughput is mostly even.">
-                              &lt;- faster|slower -&gt;
-
-sort of 3   mine 18, alphadev 17 instructions
-  <span class="d">AMD Zen 3     latency    </span><span class="t">############</span>|              -12%
-  <span class="d">              throughput </span>            |<span class="r"></span>               0%
-  <span class="d">AMD Zen 4     latency    </span>     <span class="t">#######</span>|              -7%
-  <span class="d">              throughput </span>            |<span class="r">############</span>  +13%
-  <span class="d">Xeon 8581C    latency    </span>    <span class="t">########</span>|              -8%
-  <span class="d">              throughput </span>            |<span class="r">#</span>             +1%
-  <span class="d">Xeon (n2)     latency    </span>         <span class="t">###</span>|              -3%
-  <span class="d">              throughput </span>            |<span class="r">#####</span>         +5%
-
-sort of 4   mine 27, alphadev 28 instructions
-  <span class="d">AMD Zen 3     latency    </span>          <span class="t">##</span>|              -2%
-  <span class="d">              throughput </span>            <span class="t"></span>|               0%
-  <span class="d">AMD Zen 4     latency    </span>       <span class="t">#####</span>|              -5%
-  <span class="d">              throughput </span>  <span class="t">##########</span>|              -10%
-  <span class="d">Xeon 8581C    latency    </span>          <span class="t">##</span>|              -2%
-  <span class="d">              throughput </span>            |<span class="r"></span>               0%
-  <span class="d">Xeon (n2)     latency    </span>          <span class="t">##</span>|              -2%
-  <span class="d">              throughput </span>            |<span class="r">####</span>          +4%
-
-sort of 5   mine 43, alphadev 43 instructions
-  <span class="d">AMD Zen 3     latency    </span>  <span class="t">##########</span>|              -10%
-  <span class="d">              throughput </span>            |<span class="r"></span>               0%
-  <span class="d">AMD Zen 4     latency    </span>     <span class="t">#######</span>|              -7%
-  <span class="d">              throughput </span>            |               0%
-  <span class="d">Xeon 8581C    latency    </span>            |<span class="r">#</span>             +1%
-  <span class="d">              throughput </span>            <span class="t"></span>|               0%
-  <span class="d">Xeon (n2)     latency    </span>         <span class="t">###</span>|              -3%
-  <span class="d">              throughput </span>            |<span class="r"></span>               0%</pre></div>
-        <figcaption>Latency: each sort waits for the one before. Throughput: independent sorts back to back.</figcaption>
+        <div class="fig" style="--cols:51"><pre class="tbl" role="img" aria-label="Latency and throughput of my fastest sorts of 3, 4 and 5 against AlphaDev's on four CPUs. Latency is lower in 11 of 12 cases; throughput is mostly even.">
+<span class="d">┌───────────┬────────────┬─────────┬────────────┐</span>
+<span class="d">│</span> size      <span class="d">│</span> cpu        <span class="d">│</span> latency <span class="d">│</span> throughput <span class="d">│</span>
+<span class="d">├───────────┼────────────┼─────────┼────────────┤</span>
+<span class="d">│</span> <span class="a">sort of 3</span> <span class="d">│</span> AMD Zen 3  <span class="d">│</span> <span class="t">   -12%</span> <span class="d">│</span> <span class="d">        0%</span> <span class="d">│</span>
+<span class="d">│</span> <span class="d">18 vs 17 </span> <span class="d">│</span> AMD Zen 4  <span class="d">│</span> <span class="t">    -7%</span> <span class="d">│</span> <span class="r">      +13%</span> <span class="d">│</span>
+<span class="d">│</span>           <span class="d">│</span> Xeon 8581C <span class="d">│</span> <span class="t">    -8%</span> <span class="d">│</span> <span class="r">       +1%</span> <span class="d">│</span>
+<span class="d">│</span>           <span class="d">│</span> Xeon (n2)  <span class="d">│</span> <span class="t">    -3%</span> <span class="d">│</span> <span class="r">       +5%</span> <span class="d">│</span>
+<span class="d">├───────────┼────────────┼─────────┼────────────┤</span>
+<span class="d">│</span> <span class="a">sort of 4</span> <span class="d">│</span> AMD Zen 3  <span class="d">│</span> <span class="t">    -2%</span> <span class="d">│</span> <span class="d">        0%</span> <span class="d">│</span>
+<span class="d">│</span> <span class="d">27 vs 28 </span> <span class="d">│</span> AMD Zen 4  <span class="d">│</span> <span class="t">    -5%</span> <span class="d">│</span> <span class="t">      -10%</span> <span class="d">│</span>
+<span class="d">│</span>           <span class="d">│</span> Xeon 8581C <span class="d">│</span> <span class="t">    -2%</span> <span class="d">│</span> <span class="d">        0%</span> <span class="d">│</span>
+<span class="d">│</span>           <span class="d">│</span> Xeon (n2)  <span class="d">│</span> <span class="t">    -2%</span> <span class="d">│</span> <span class="r">       +4%</span> <span class="d">│</span>
+<span class="d">├───────────┼────────────┼─────────┼────────────┤</span>
+<span class="d">│</span> <span class="a">sort of 5</span> <span class="d">│</span> AMD Zen 3  <span class="d">│</span> <span class="t">   -10%</span> <span class="d">│</span> <span class="d">        0%</span> <span class="d">│</span>
+<span class="d">│</span> <span class="d">43 vs 43 </span> <span class="d">│</span> AMD Zen 4  <span class="d">│</span> <span class="t">    -7%</span> <span class="d">│</span> <span class="d">        0%</span> <span class="d">│</span>
+<span class="d">│</span>           <span class="d">│</span> Xeon 8581C <span class="d">│</span> <span class="r">    +1%</span> <span class="d">│</span> <span class="d">        0%</span> <span class="d">│</span>
+<span class="d">│</span>           <span class="d">│</span> Xeon (n2)  <span class="d">│</span> <span class="t">    -3%</span> <span class="d">│</span> <span class="d">        0%</span> <span class="d">│</span>
+<span class="d">└───────────┴────────────┴─────────┴────────────┘</span></pre></div>
+        <figcaption>Change in time per sort against AlphaDev. Green minus is faster, red plus is slower. Latency: each sort waits for the one before. Throughput: independent sorts back to back.</figcaption>
       </figure>
       <p>Latency drops on almost every CPU, by 2 to 12%. Throughput mostly stays the same, but my sort of 3 is 5 to 13% slower on two CPUs. Against the C++ library's own code, my sort of 5 is faster everywhere, but AlphaDev's assembly already beats that code by about as much.</p>
     </section>
@@ -239,17 +229,27 @@ function run(p, k) {
 function draw() {
   const p = prog(), r = run(p, S.step), w = r.last && r.last.wrote;
   const regs = [...new Set(p.flatMap(i => [i.s.reg, i.d.reg]).filter(Boolean))];
-  const cell = (x, hit) => { const s = String(x ?? "-").padStart(4); return hit ? `<span class="a">${esc(s)}</span>` : esc(s); };
-  let out = "memory " + r.mem.map((x, i) => cell(x, w && w.mem === i)).join("") + "\n";
-  out += `<span class="d">slot   ${r.mem.map((_, i) => String(i).padStart(4)).join("")}</span>\n\n`;
-  for (let i = 0; i < regs.length; i += 4)
-    out += regs.slice(i, i + 4).map(g => `<span class="d">${g.padEnd(5)}</span>${cell(r.reg[g], w && w.reg === g)}`).join("   ") + "\n";
-  out += "\n";
-  const lo = Math.max(0, Math.min(S.step - 5, p.length - 11));
+  const D = s => `<span class="d">${s}</span>`, hl = (s, on) => on ? `<span class="a">${esc(s)}</span>` : esc(s);
+  const line = (ws, l, m, r) => D(l + ws.map(x => "\u2500".repeat(x + 2)).join(m) + r);
+  const row = cells => D("\u2502") + cells.map(c => ` ${c} `).join(D("\u2502")) + D("\u2502");
+  // memory: one box per slot, the slot number under it
+  const mw = r.mem.map(() => 4);
+  let out = D("memory") + "\n" + line(mw, "\u250c", "\u252c", "\u2510") + "\n";
+  out += row(r.mem.map((x, i) => hl(String(x).padStart(4), w && w.mem === i))) + "\n";
+  out += line(mw, "\u2514", "\u2534", "\u2518") + "\n" + D(" " + r.mem.map((_, i) => " " + String(i).padStart(4) + "  ").join("")) + "\n\n";
+  // registers: four to a row
+  const per = 4, rw = Array(Math.min(per, regs.length)).fill(10), grid = [];
+  for (let i = 0; i < regs.length; i += per)
+    grid.push(row(rw.map((_, k) => { const g = regs[i + k]; return g ? D(g.padEnd(6)) + hl(String(r.reg[g] ?? "-").padStart(4), w && w.reg === g) : " ".repeat(10); })));
+  out += D("registers") + "\n" + line(rw, "\u250c", "\u252c", "\u2510") + "\n" + grid.join("\n" + line(rw, "\u251c", "\u253c", "\u2524") + "\n") + "\n" + line(rw, "\u2514", "\u2534", "\u2518") + "\n\n";
+  // the code around the current line
+  const lo = Math.max(0, Math.min(S.step - 5, p.length - 11)), cw = [42];
+  out += D("code") + "\n" + line(cw, "\u250c", "\u252c", "\u2510") + "\n";
   for (let j = lo; j < Math.min(p.length, lo + 11); j++) {
-    const line = `${String(j + 1).padStart(3)}  ${p[j].t.padEnd(24)} ${kind(p[j])}`;
-    out += j === S.step - 1 ? `<span class="a">&gt;${esc(line)}</span>\n` : `<span class="d"> ${esc(line)}</span>\n`;
+    const cur = j === S.step - 1, text = `${cur ? "\u25b6" : " "} ${String(j + 1).padStart(3)}  ${p[j].t.padEnd(24)} ${kind(p[j]).padEnd(10)}`;
+    out += row([cur ? `<span class="a">${esc(text)}</span>` : D(esc(text))]) + "\n";
   }
+  out += line(cw, "\u2514", "\u2534", "\u2518");
   $("view").innerHTML = out;
   let msg = `${NAMES[S.v]}, ${p.length} instructions. Press step.`;
   if (r.last) {

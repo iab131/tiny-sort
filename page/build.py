@@ -1,5 +1,5 @@
-"""Build page/index.html from page/template.html: the count table and the two speed charts are drawn as
-text from the measured data, and the routines (progs.json) are inlined for the step-through panel.
+"""Build page/index.html from page/template.html: the count table and the two speed tables are drawn as
+boxed text from the measured data, and the routines (progs.json) are inlined for the step-through panel.
 
 Usage: python3 page/build.py   (then deploy with: npx -y wrangler@4 deploy)
 """
@@ -10,7 +10,6 @@ root = os.path.join(here, "..")
 progs = json.load(open(os.path.join(here, "progs.json")))
 CPUS = [("gcp-c2d", "AMD Zen 3"), ("oracle-epyc9j14", "AMD Zen 4"), ("gcp-c4", "Xeon 8581C"), ("gcp-n2", "Xeon (n2)")]
 FAST = {3: "p5623_3", 4: "p6117_4", 5: "p4098_5"}  # the speed-search finalists that did best across chips
-HALF = 12  # characters each side of the line; one # is 1%
 
 
 def timings(path):
@@ -19,54 +18,67 @@ def timings(path):
     return {m[0]: (float(m[2]), float(m[3])) for m in re.findall(r"^(\w+)\s+(-?\d+)\s+([\d.]+)\s+([\d.]+)", t, re.M)}
 
 
-def bar(v):
-    """A diverging bar: faster grows left of the line in teal, slower grows right in red."""
-    k = min(HALF, round(abs(v)))
-    left = " " * HALF if v >= 0 else " " * (HALF - k) + f'<span class="t">{"#" * k}</span>'
-    right = " " * HALF if v <= 0 else f'<span class="r">{"#" * k}</span>' + " " * (HALF - k)
+def box(widths, rows):
+    """A text table with box lines. rows: lists of cells, or "-" for a separator line.
+    A cell is text, or (text, css class or None, "<" / ">" / "^" alignment)."""
+    line = lambda l, m, r: '<span class="d">' + l + m.join("─" * (w + 2) for w in widths) + r + "</span>"
+    bar = '<span class="d">│</span>'
+    out = [line("┌", "┬", "┐")]
+    for row in rows:
+        if row == "-":
+            out.append(line("├", "┼", "┤"))
+            continue
+        cells = []
+        for w, c in zip(widths, row):
+            text, cls, align = (c, None, "<") if isinstance(c, str) else c
+            padded = f"{text:{align}{w}}"
+            cells.append(f' <span class="{cls}">{padded}</span> ' if cls else f" {padded} ")
+        out.append(bar + bar.join(cells) + bar)
+    out.append(line("└", "┴", "┘"))
+    return "\n".join(out)
+
+
+def change(v):
+    """A percent change as a coloured cell: green when faster (negative), red when slower."""
     p = round(v)
-    return f'{left}|{right}  {"+" if p > 0 else "-" if p < 0 else " "}{abs(p)}%'
-
-
-def axis(pad):
-    """The header line over a chart: which side of the line is faster."""
-    return " " * pad + "&lt;- faster".rjust(HALF + 3) + "|" + "slower -&gt;"
+    return (f"{'+' if p > 0 else '-' if p < 0 else ''}{abs(p)}%", "t" if p < 0 else "r" if p > 0 else "d", ">")
 
 
 def table_counts():
-    out = [f'{"numbers":<9}{"alphadev":>10}{"mine":>8}{"mine + memory reads":>24}']
+    rows = [[("numbers", None, "^"), ("alphadev", None, ">"), ("mine", None, ">"), ("mine, memory reads", None, ">")], "-"]
     for n in range(3, 9):
         ad = len(progs[f"ad{n}"])
         a = len(progs.get(f"a{n}", progs[f"ad{n}"]))  # no saved sort3 under these rules: it ties at 17
         b = len(progs[f"b{n}"])
-        cell = lambda x, w: f'<span class="a">{x:>{w}}</span>' if x < ad else f"{x:>{w}}"
-        out.append(f"{n:>4}     {ad:>10}{cell(a, 8)}{cell(b, 24)}")
-    return "\n".join(out)
+        cell = lambda x: (str(x), "a" if x < ad else None, ">")
+        rows.append([(str(n), None, "^"), (str(ad), None, ">"), cell(a), cell(b)])
+    return box([7, 8, 4, 18], rows)
+
+
+def grouped(sizes, label, cols, value):
+    """Rows of size | CPU | values: one group per size, its instruction counts under its name."""
+    rows = [["size", "cpu"] + [(c, None, ">") for c in cols], "-"]
+    for gi, n in enumerate(sizes):
+        if gi:
+            rows.append("-")
+        for ri, (c, cpu) in enumerate(CPUS):
+            first = (f"sort of {n}", "a", "<") if ri == 0 else (label(n), "d", "<") if ri == 1 else ""
+            rows.append([first, cpu] + [change(v) for v in value(n, c)])
+    return box([9, 10] + [max(6, len(c)) for c in cols], rows)
 
 
 def chart_short():
     data = {c: timings(os.path.join(root, "bench", "results", c + ".txt")) for c, _ in CPUS}
-    out = [axis(16)]
-    for n in (6, 7, 8):
-        out.append(f"\nsort of {n}   {len(progs[f'a{n}'])} vs {len(progs[f'ad{n}'])} instructions")
-        for c, label in CPUS:
-            v = (data[c][f"a{n}"][0] / data[c][f"ad{n}"][0] - 1) * 100
-            out.append(f'  <span class="d">{label:<14}</span>{bar(v)}')
-    return "\n".join(out)
+    return grouped((6, 7, 8), lambda n: f"{len(progs[f'a{n}'])} vs {len(progs[f'ad{n}'])}", ["throughput"],
+                   lambda n, c: [(data[c][f"a{n}"][0] / data[c][f"ad{n}"][0] - 1) * 100])
 
 
 def chart_speed():
     data = {c: timings(os.path.join(root, "bench", "final", c, "combined.txt")) for c, _ in CPUS}
     final = json.load(open(os.path.join(root, "bench", "final", "final.json")))
-    out = [axis(27)]
-    for n in (3, 4, 5):
-        out.append(f"\nsort of {n}   mine {len(final[FAST[n]])}, alphadev {len(progs[f'ad{n}'])} instructions")
-        for c, label in CPUS:
-            mine, ad = data[c][FAST[n]], data[c][f"ad{n}"]
-            lat, tput = (mine[1] / ad[1] - 1) * 100, (mine[0] / ad[0] - 1) * 100
-            out.append(f'  <span class="d">{label:<14}{"latency":<11}</span>{bar(lat)}')
-            out.append(f'  <span class="d">{"":<14}{"throughput":<11}</span>{bar(tput)}')
-    return "\n".join(out)
+    pick = lambda n, c, i: (data[c][FAST[n]][i] / data[c][f"ad{n}"][i] - 1) * 100
+    return grouped((3, 4, 5), lambda n: f"{len(final[FAST[n]])} vs {len(progs[f'ad{n}'])}", ["latency", "throughput"],
+                   lambda n, c: [pick(n, c, 1), pick(n, c, 0)])
 
 
 html = open(os.path.join(here, "template.html")).read()
